@@ -1,0 +1,33 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = ["E501", "E731", "B008", "B904", "B905", "SIM105", "SIM108", "UP007", "UP045"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/demo.py" = ["B023"]  # the little helpers are used inside the same loop pass
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = false
+explicit_package_bases = true
+exclude = ["migrations/versions", "tests"]
+
+# Gradual typing: these older modules still have loose Optional / dict typing. They're checked, but their errors
+# don't fail the build yet. Take a module off this list once it passes on its own (see CONTRIBUTING.md).
+[[tool.mypy.overrides]]
+module = ["app.move_house", "app.debt", "app.plaid_sync", "app.api.category_edit", "app.timeline", "app.grid", "app.debt_growth", "app.receipts", "app.notify", "app.csv_import", "app.car", "app.api.people", "app.sheet_check", "app.wealth", "app.budgets", "app.ml", "app.full_review", "app.ai", "app.statement", "app.loans", "app.api.categories", "app.sync", "app.simplefin", "app.importer", "app.budget_plans", "app.autocat", "app.api.loans", "app.api.duplicates", "app.api.budgets", "app.api.auth", "app.set_asides", "app.review", "app.quick_rules", "app.home", "app.goals", "app.forecast", "app.cashcal", "app.assets", "app.api.receipts"]
+ignore_errors = true

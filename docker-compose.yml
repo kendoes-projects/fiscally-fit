@@ -1,0 +1,61 @@
+# Fiscally Fit: the app, its PostgreSQL database, and a nightly database backup.
+#   1. cp .env.example .env   and fill in DB_PASSWORD and APP_SECRET (openssl rand -hex 32)
+#   2. docker compose up -d
+#   3. open http://<this machine>:8282 and create your login
+name: fiscally-fit
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fiscallyfit
+      POSTGRES_USER: fiscallyfit
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TZ: ${TZ:-America/New_York}
+    volumes:
+      - ${DATA_DIR:-./data}/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fiscallyfit -d fiscallyfit"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    image: ${IMAGE:-ghcr.io/kendoes-projects/fiscally-fit:latest}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8282}:8282"
+    environment:
+      DATABASE_URL: postgresql+psycopg://fiscallyfit:${DB_PASSWORD}@db:5432/fiscallyfit
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET in .env}
+      TZ: ${TZ:-America/New_York}
+      SYNC_HOUR: ${SYNC_HOUR:-6}
+      SYNC_MINUTE: ${SYNC_MINUTE:-0}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      DEMO_MODE: ${DEMO_MODE:-false}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: fiscallyfit
+      PGDATABASE: fiscallyfit
+      PGPASSWORD: ${DB_PASSWORD}
+      TZ: ${TZ:-America/New_York}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ${DATA_DIR:-./data}/backups:/backups
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["/bin/sh", "/backup.sh"]

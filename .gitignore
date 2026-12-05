@@ -1,0 +1,18 @@
+# dependencies and builds
+frontend/node_modules/
+frontend/dist/
+backend/static/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+
+# your data and secrets — never commit these
+.env
+*.db
+*.sqlite
+db/
+backups/
+*.sql.gz
