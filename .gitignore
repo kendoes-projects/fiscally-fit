@@ -16,3 +16,7 @@ __pycache__/
 db/
 backups/
 *.sql.gz
+
+# desktop build output
+/dist/
+/build/

@@ -1,0 +1,88 @@
+name: Windows app
+
+# Builds the Windows version (installer + portable zip).
+# - On version tags (v1.2.3) the files are attached to that GitHub release.
+# - On branches named desktop/... or a manual run, they're kept as a downloadable workflow artifact only.
+on:
+  push:
+    tags: ["v*"]
+    branches: ["desktop/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the web front end
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            desktop/requirements.txt
+      - name: Install
+        run: pip install -r desktop/requirements.txt
+      - name: Version
+        shell: bash
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          [[ "$GITHUB_REF_TYPE" == tag ]] || v="$(node -p "require('./frontend/package.json').version")-preview"
+          echo "FF_VERSION=$v" >> "$GITHUB_ENV"
+      - name: Build the app
+        shell: bash
+        run: |
+          rm -rf backend/static && cp -r frontend/dist backend/static
+          pyinstaller --noconfirm --distpath dist --workpath build desktop/fiscallyfit.spec
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP\ffdata"
+          $p = Start-Process -FilePath "dist\Fiscally Fit\Fiscally Fit.exe" -ArgumentList "--no-browser" -PassThru
+          $ok = $false
+          foreach ($i in 1..60) {
+            Start-Sleep -Seconds 2
+            try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8282/api/health; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch {}
+          }
+          $page = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8282/).Content
+          Stop-Process -Id $p.Id -Force
+          Get-Content "$env:LOCALAPPDATA\Fiscally Fit\fiscallyfit.log" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          if (-not $ok -or $page -notmatch "Fiscally Fit") { throw "The app didn't start" }
+      - name: Portable zip
+        shell: pwsh
+        run: Compress-Archive -Path "dist\Fiscally Fit" -DestinationPath "dist\FiscallyFit-$env:FF_VERSION-portable.zip"
+      - name: Installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+            $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          }
+          iscc desktop\installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FiscallyFit-windows-${{ env.FF_VERSION }}
+          path: |
+            dist/FiscallyFit-Setup-*.exe
+            dist/FiscallyFit-*-portable.zip
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/FiscallyFit-Setup-*.exe
+            dist/FiscallyFit-*-portable.zip

@@ -1,0 +1,6 @@
+-r ../backend/requirements.txt
+pyinstaller>=6.11
+pystray>=0.19
+pillow>=11
+tzlocal>=5.2
+tzdata>=2024.2
