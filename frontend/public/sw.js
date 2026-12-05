@@ -1,5 +1,5 @@
 // Keeps the app shell available offline; data always comes fresh from the server.
-const CACHE = 'ledger-v2'
+const CACHE = 'fiscallyfit-v3'
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])))
   self.skipWaiting()

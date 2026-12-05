@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping! Bug reports, fixes and ideas are all welcome — open an issue first for anything big.
+Thanks for helping! Bug reports, fixes and ideas are all welcome. Open an issue first for anything big.
 
 ## Layout
 
@@ -35,7 +35,7 @@ cd frontend && npm run build
 - **Changed a model?** Add a migration: `alembic revision --autogenerate -m "what changed"`, read it, commit it.
   `tests/test_migrations.py` fails if models and migrations drift apart.
 - **New feature?** Add a test that uses the demo data (`client`, `client_sam`, `as_alex` fixtures in
-  `tests/conftest.py`). Never commit real financial data or personal details — the demo generator is the place for
+  `tests/conftest.py`). Never commit real financial data or personal details; the demo generator is the place for
   examples.
 - **Typing:** new modules must pass mypy. Older modules are listed under `[[tool.mypy.overrides]]` in
   `backend/pyproject.toml`; taking one off the list (by fixing its errors) is a very welcome contribution.
