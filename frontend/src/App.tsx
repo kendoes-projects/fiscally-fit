@@ -1,4 +1,5 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react'
+import LogoMark from './components/LogoMark'
 import type React from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Icon } from './components/Icons'
@@ -184,7 +185,7 @@ function MainApp() {
     <AppCtx.Provider value={{ me, reloadAuth: loadAuth, book, setBook, people: auth.people, categories, reloadCategories, sync, reloadSync, ai, reloadAI, dupes, reloadDupes, reviewCount, reloadReview, homeSummary, reloadHome, unread, reloadInbox, receiptsWaiting, reloadReceipts }}>
       <div className={'ambient ' + book}><span className="o1" /><span className="o2" /></div>
       <header className="phone-top glass">
-        <NavLink to="/" className="brand-sm" aria-label="Home"><span className="logo"><Icon name="accounts" size={15} style={{ color: '#fff' }} /></span></NavLink>
+        <NavLink to="/" className="brand-sm" aria-label="Home"><span className="logo"><LogoMark /></span></NavLink>
         {me.house_access ? <div className="seg mini" role="tablist" aria-label="Book">
           <button role="tab" aria-selected={book === 'personal'} className={book === 'personal' ? 'on' : ''} onClick={() => setBook('personal')}>Personal</button>
           <button role="tab" aria-selected={book === 'house'} className={book === 'house' ? 'on' : ''} onClick={() => setBook('house')}>House</button>
@@ -210,7 +211,7 @@ function MainApp() {
         {menu && <div className="menu-scrim" onClick={() => setMenu(false)} />}
         <nav className={'glass nav' + (menu ? ' open' : '')} aria-label="Main">
           <div className="menu-head"><b>Menu</b><button type="button" className="btn plain small" onClick={() => setMenu(false)}>Close</button></div>
-          <div className="brand"><span className="logo"><Icon name="accounts" size={17} style={{ color: '#fff' }} /></span>Fiscally Fit
+          <div className="brand"><span className="logo"><LogoMark /></span>Fiscally Fit
             <NavLink to="/inbox" className="bell" aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>
               {unread > 0 && <span className="badge">{unread}</span>}
