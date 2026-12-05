@@ -1,7 +1,7 @@
 # Fiscally Fit
 
 **A self-hosted money app for you and your household.** Your own private budget and accounts, plus a shared "House"
-side for the bills you split with the person you live with — running on your own server, with your bank data never
+side for the bills you split with the person you live with. It runs on your own server, with your bank data never
 leaving it.
 
 ![Dashboard](docs/screenshots/dashboard.png)
@@ -14,7 +14,7 @@ leaving it.
 
 **Everyday money**
 - Bank sync with [SimpleFIN Bridge](https://beta-bridge.simplefin.org/) and/or [Plaid](https://plaid.com/) (bring your own keys), plus CSV import from banks and budgeting apps (Mint, Monarch, Copilot, Rocket Money…). Duplicates between sources are caught.
-- Transactions with categories, rules, a weekly review queue, split transactions and receipts (photos read by a local vision model, matched to their charges — even when the receipt was scanned before the charge posted).
+- Transactions with categories, rules, a weekly review queue, split transactions and receipts (photos read by a local vision model, matched to their charges, even when the receipt was scanned before the charge posted).
 - Card payments and transfers between your own accounts are recognized, so nothing is counted twice.
 
 **Planning**
@@ -30,15 +30,49 @@ leaving it.
 - Everyone has their own login and private side; the House side is shared only with the people you give access.
 - Two-step login, idle sign-out, a PIN lock for phones, "sign out everywhere", login history with new-device alerts, strict browser security headers.
 - Bank tokens, API keys, receipt photos, Home info files and notes are encrypted in the database.
-- AI is optional. A local model ([Ollama](https://ollama.com)) keeps everything at home; if you add a hosted model, a privacy filter swaps out names, account numbers and other personal details and disguises dollar amounts before anything is sent — and translates the answer back.
+- AI is optional. A local model ([Ollama](https://ollama.com)) keeps everything at home; if you add a hosted model, a privacy filter swaps out names, account numbers and other personal details and disguises dollar amounts before anything is sent, then translates the answer back.
 
 ## Screenshots
 
-| Budgets | Transactions |
+**Everyday money**
+
+| Accounts | Review queue |
 | --- | --- |
-| ![Budgets](docs/screenshots/budgets.png) | ![Transactions](docs/screenshots/transactions.png) |
-| **Principal vs. interest** | **House side** |
-| ![Debt](docs/screenshots/debt.png) | ![House](docs/screenshots/house.png) |
+| ![Accounts as cards and a list](docs/screenshots/accounts.png) | ![Weekly review queue](docs/screenshots/review.png) |
+| **Transactions** | **Bills & subscriptions** |
+| ![Transactions](docs/screenshots/transactions.png) | ![Bills and subscriptions found automatically](docs/screenshots/bills.png) |
+
+**Planning**
+
+| Budgets | Safe to spend and the cash-flow calendar |
+| --- | --- |
+| ![Budgets](docs/screenshots/budgets.png) | ![Safe to spend until payday](docs/screenshots/calendar.png) |
+| **Where the money went** | **Monthly statement and health score** |
+| ![Cash flow](docs/screenshots/cashflow.png) | ![Monthly statement](docs/screenshots/statement.png) |
+| **Forecast** | **Set-asides for yearly costs** |
+| ![Spending forecast](docs/screenshots/forecast.png) | ![Set-asides](docs/screenshots/set-asides.png) |
+| **Timeline** | |
+| ![Money timeline](docs/screenshots/timeline.png) | |
+
+**Debt and investments**
+
+| Payoff planner | Principal vs. interest |
+| --- | --- |
+| ![Debt payoff planner](docs/screenshots/debt-plan.png) | ![Principal vs. interest by month](docs/screenshots/debt.png) |
+| **Investments & retirement** | |
+| ![Investments](docs/screenshots/investments.png) | |
+
+**The House side**
+
+| Settle up | Spreadsheet |
+| --- | --- |
+| ![House side](docs/screenshots/house.png) | ![House spreadsheet](docs/screenshots/house-sheet.png) |
+| **Upkeep reminders** | |
+| ![Upkeep](docs/screenshots/house-upkeep.png) | |
+
+**On your phone** (bottom tab bar and the grouped menu)
+
+<p align="center"><img src="docs/screenshots/phone-menu.png" alt="Phone layout: Budgets and the menu" width="560"></p>
 
 ## Quick start (Docker Compose)
 
@@ -60,7 +94,7 @@ from **People**.
 with a made-up household; sign in as `alex` (or `sam`) with the password `demo-password`.
 
 > ⚠️ **Keep `APP_SECRET` safe and never change it.** It encrypts bank tokens, API keys, two-step secrets, receipt
-> photos and notes. Without it those can't be opened — including in backups.
+> photos and notes. Without it those can't be opened, including in backups.
 
 ### Updating
 
@@ -90,8 +124,8 @@ Everything is set in `.env` (see [`.env.example`](.env.example)):
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| `DB_PASSWORD` | Password for the bundled PostgreSQL | — (required) |
-| `APP_SECRET` | Encryption and session key. **Never change it.** | — (required) |
+| `DB_PASSWORD` | Password for the bundled PostgreSQL | Required |
+| `APP_SECRET` | Encryption and session key. **Never change it.** | Required |
 | `PORT` | Port the web app listens on | `8282` |
 | `TZ` | Time zone for syncs, reminders and backups | `America/New_York` |
 | `SYNC_HOUR`, `SYNC_MINUTE` | Daily bank sync time | `6:00` |
@@ -105,10 +139,10 @@ inside the app under **Settings**.
 
 ### Bank data
 
-- **SimpleFIN Bridge** — a small yearly fee, works with most US banks. Paste your setup token in Settings.
-- **Plaid** — bring your own Plaid keys (their free Trial plan allows 10 bank logins). Accounts already coming in
+- **SimpleFIN Bridge:** a small yearly fee, works with most US banks. Paste your setup token in Settings.
+- **Plaid:** bring your own Plaid keys (their free Trial plan allows 10 bank logins). Accounts already coming in
   through SimpleFIN start hidden so nothing is counted twice; you can switch an account over.
-- **CSV** — import history from your bank or a budgeting app on the Transactions page.
+- **CSV:** import history from your bank or a budgeting app on the Transactions page.
 
 ## Backups
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 — first public release
+## 1.0.0: first public release
 
 Everything listed in the README, plus the groundwork for running it as an open-source project:
 

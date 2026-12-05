@@ -8,7 +8,7 @@ labels: bug
 
 **What you expected**
 
-**How to make it happen** (steps; the demo data — `DEMO_MODE=true` — is ideal for this)
+**How to make it happen** (steps; the demo data from `DEMO_MODE=true` is ideal for this)
 
 **Version / setup** (image tag or commit, Docker / Unraid, SimpleFIN / Plaid / CSV)
 
