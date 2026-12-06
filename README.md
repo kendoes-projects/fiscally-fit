@@ -95,7 +95,8 @@ Open `http://<your server>:8282` and create your login. The first person becomes
 from **People**.
 
 **Just want to look around?** Set `DEMO_MODE=true` in `.env` before the first start. An empty database is filled
-with a made-up household; sign in as `alex` (or `sam`) with the password `demo-password`.
+with a made-up household; sign in as `alex` (or `sam`) with the password `demo-password`. Everyone uses that
+password, so also set `BIND=127.0.0.1` to keep the demo off your network.
 
 > ⚠️ **Keep `APP_SECRET` safe and never change it.** It encrypts bank tokens, API keys, two-step secrets, receipt
 > photos and notes. Without it those can't be opened, including in backups.
@@ -131,6 +132,7 @@ Everything is set in `.env` (see [`.env.example`](.env.example)):
 | `DB_PASSWORD` | Password for the bundled PostgreSQL | Required |
 | `APP_SECRET` | Encryption and session key. **Never change it.** | Required |
 | `PORT` | Port the web app listens on | `8282` |
+| `BIND` | `0.0.0.0` lets your home network reach it; `127.0.0.1` keeps it to this computer only | `0.0.0.0` |
 | `TZ` | Time zone for syncs, reminders and backups | `America/New_York` |
 | `SYNC_HOUR`, `SYNC_MINUTE` | Daily bank sync time | `6:00` |
 | `OLLAMA_URL` | Where your local Ollama runs (optional) | Docker host, port 11434 |
