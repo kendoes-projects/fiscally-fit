@@ -30,7 +30,7 @@ leaving it.
 - Everyone has their own login and private side; the House side is shared only with the people you give access.
 - Two-step login, idle sign-out, a PIN lock for phones, "sign out everywhere", login history with new-device alerts, strict browser security headers.
 - Bank tokens, API keys, receipt photos, Home info files and notes are encrypted in the database.
-- AI is optional. A local model ([Ollama](https://ollama.com)) keeps everything at home; if you add a hosted model, a privacy filter swaps out names, account numbers and other personal details and disguises dollar amounts before anything is sent, then translates the answer back.
+- AI is optional. Both a local model and large-scale models through API calls are available ([Ollama](https://ollama.com)). The platform keeps everything at home; if you add a hosted model, a privacy filter swaps out names, account numbers and other personal details and disguises dollar amounts before anything is sent, then translates the answer back.
 
 ## Screenshots
 
