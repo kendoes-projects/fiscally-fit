@@ -8,13 +8,15 @@ echo "Backups go to /backups, kept for ${KEEP_DAYS} days."
 while true; do
   file="/backups/${DB}-$(date +%Y-%m-%d).sql.gz"
   if [ "$(date +%H)" = "03" ] && [ ! -f "$file" ]; then
-    if pg_dump "$DB" | gzip > "$file.tmp"; then
+    # Dump first, then compress, so a failed dump can't be hidden by gzip succeeding.
+    if pg_dump "$DB" > "$file.sql.tmp" && [ -s "$file.sql.tmp" ] && gzip -c "$file.sql.tmp" > "$file.tmp"; then
       mv "$file.tmp" "$file"
       echo "Saved $file"
     else
       rm -f "$file.tmp"
-      echo "Backup failed" >&2
+      echo "Backup failed: the database dump or compression didn't finish; nothing was saved." >&2
     fi
+    rm -f "$file.sql.tmp"
     find /backups -name "${DB}-*.sql.gz" -mtime +"$KEEP_DAYS" -delete
   fi
   sleep 600

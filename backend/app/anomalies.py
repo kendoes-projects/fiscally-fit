@@ -15,6 +15,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from . import settings_store
+from .datefmt import md
 from .recurring import _norm
 from .stats import book_transactions, classify
 
@@ -67,7 +68,7 @@ def find(db: Session, book: str, today: date | None = None, include_ok: bool = F
             routine = sum(1 for r in rows if 0 <= (t.posted - r.posted).days <= 60) >= 8
             twin = next((r for r in rows[:i] if r.amount == t.amount and 0 <= (t.posted - r.posted).days <= 1), None)
             if twin is not None and amt >= 15 and not routine:
-                add("double_charge", [twin, t], f"{name} charged ${amt:,.2f} twice ({twin.posted:%b %-d} and {t.posted:%b %-d}).", 3.0)
+                add("double_charge", [twin, t], f"{name} charged ${amt:,.2f} twice ({md(twin.posted)} and {md(t.posted)}).", 3.0)
                 continue
             if len(before) >= 3:
                 med = Decimal(str(statistics.median(before)))

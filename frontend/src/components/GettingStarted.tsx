@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Account, api } from '../api'
 import { useApp } from '../App'
+import { startTour } from './Tour'
 
 /** First-run checklist: shown until you have an account (or hide it). */
 export default function GettingStarted() {
@@ -20,7 +21,9 @@ export default function GettingStarted() {
   ]
   return (
     <section className="glass card getting-started">
-      <div className="toolbar"><h2>Getting started</h2><button className="btn plain small" onClick={hide}>Hide</button></div>
+      <div className="toolbar"><h2>Getting started</h2><span className="form" style={{ gap: 6 }}>
+        <button className="btn plain small" onClick={startTour}>Take the tour</button>
+        <button className="btn plain small" onClick={hide}>Hide</button></span></div>
       <ol>
         {steps.filter((s) => me.is_admin || !s[0].startsWith('Invite')).map(([t, d, to, done]) => (
           <li key={t} className={done ? 'done' : ''}><Link to={to}><b>{t}</b></Link><span className="small muted">{d}</span></li>

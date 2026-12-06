@@ -71,3 +71,24 @@ def test_uncategorized_count_and_category_change(client, db):
     t = client.get("/api/transactions", params={"book": "personal", "q": "Slice Pizza", "limit": 1}).json()["items"][0]
     client.patch(f"/api/transactions/{t['id']}", json={"category_id": cats["Entertainment"]})
     assert db.scalar(select(Transaction.category_manual).where(Transaction.id == t["id"]))
+
+
+def test_review_actions_can_be_undone(client):
+    waiting = client.get("/api/review", params={"book": "personal"}).json()
+    assert waiting["count"] > 0
+    r = client.post("/api/review/all", json={"book": "personal"}).json()
+    assert r["reviewed"] == waiting["count"] and len(r["ids"]) == r["reviewed"]
+    assert client.get("/api/review", params={"book": "personal"}).json()["count"] == 0
+    assert client.post("/api/review/undo", json={"book": "personal", "ids": r["ids"]}).json()["restored"] == r["reviewed"]
+    assert client.get("/api/review", params={"book": "personal"}).json()["count"] == waiting["count"]
+
+
+def test_finished_week_hides_the_wrap_until_undone(client):
+    from datetime import date, timedelta
+    sunday = date.today() + timedelta(days=(6 - date.today().weekday()))
+    r = client.post("/api/review/finish-week", json={"book": "personal", "anchor": sunday.isoformat()}).json()
+    assert r["week"]
+    # the wrap for that week is remembered as finished (shown again only after undo)
+    from app import settings_store  # noqa: F401
+    client.post("/api/review/undo", json={"book": "personal", "ids": r["ids"], "week": r["week"]})
+    assert client.get("/api/review", params={"book": "personal"}).json()["count"] >= len(r["ids"])

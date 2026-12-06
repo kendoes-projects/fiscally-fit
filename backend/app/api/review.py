@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import review, stats
+from .. import review, settings_store, stats
 from ..access import ensure_tx, has_house
 from ..db import get_db
 from ..notify import _raw
@@ -20,6 +20,12 @@ class IdsBody(BaseModel):
 class BookBody(BaseModel):
     book: str = "personal"
     anchor: str | None = None
+
+
+class UndoBody(BaseModel):
+    book: str = "personal"
+    ids: list[int] = []
+    week: str | None = None   # the finished week to bring back, if the action was "Finish week"
 
 router = APIRouter()
 
@@ -37,6 +43,8 @@ def get_review(book: str, anchor: str | None = None, db: Session = Depends(get_d
     rows = review.waiting(db, book)
     start, _end = review.week_bounds(today)
     show_wrap = today.weekday() >= int(_raw(db, "wrap_day") or 6) or anchor is not None
+    if anchor is None and settings_store.get(db, f"wrap_done_{book}") == start.isoformat():
+        show_wrap = False  # this week was already finished
     wrap = review.week_wrap(db, book, today, float(_raw(db, "large_charge") or 250)) if show_wrap else None
     return {"items": [item(t) for t in rows[:300]], "count": len(rows), "wrap": wrap}
 
@@ -52,18 +60,33 @@ def get_wrap(book: str, anchor: str | None = None, db: Session = Depends(get_db)
 @router.post("/api/review/accept")
 def accept(body: IdsBody, db: Session = Depends(get_db), _=auth):
     check_book(body.book)
-    return {"reviewed": review.accept(db, body.book, body.ids)}
+    ids = review.accept(db, body.book, body.ids)
+    return {"reviewed": len(ids), "ids": ids}
 
 @router.post("/api/review/all")
 def accept_all(body: BookBody, db: Session = Depends(get_db), _=auth):
     check_book(body.book)
-    return {"reviewed": review.mark_all(db, body.book)}
+    ids = review.mark_all(db, body.book)
+    return {"reviewed": len(ids), "ids": ids}
 
 @router.post("/api/review/finish-week")
 def finish_week(body: BookBody, db: Session = Depends(get_db), _=auth):
     check_book(body.book)
     start, end = review.week_bounds(parse_day(body.anchor))
-    return {"reviewed": review.mark_all(db, body.book, None, end)}
+    ids = review.mark_all(db, body.book, None, end)
+    settings_store.put(db, f"wrap_done_{body.book}", start.isoformat())
+    db.commit()
+    return {"reviewed": len(ids), "ids": ids, "week": start.isoformat()}
+
+@router.post("/api/review/undo")
+def undo_review(body: UndoBody, db: Session = Depends(get_db), _=auth):
+    """Undo the last Review action: the transactions go back to the inbox (and a finished week comes back)."""
+    check_book(body.book)
+    n = review.unaccept(db, body.book, body.ids)
+    if body.week and settings_store.get(db, f"wrap_done_{body.book}") == body.week:
+        settings_store.put(db, f"wrap_done_{body.book}", None)
+        db.commit()
+    return {"restored": n}
 
 @router.post("/api/review/apply-payee/{tid}")
 def apply_payee(tid: int, db: Session = Depends(get_db), _=auth):

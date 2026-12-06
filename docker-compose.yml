@@ -29,7 +29,8 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${PORT:-8282}:8282"
+      # BIND=127.0.0.1 makes it reachable from this computer only (use that for the demo).
+      - "${BIND:-0.0.0.0}:${PORT:-8282}:8282"
     environment:
       DATABASE_URL: postgresql+psycopg://fiscallyfit:${DB_PASSWORD}@db:5432/fiscallyfit
       APP_SECRET: ${APP_SECRET:?Set APP_SECRET in .env}

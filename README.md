@@ -4,7 +4,7 @@
 side for the bills you split with the person you live with. It runs on your own server, with your bank data never
 leaving it.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![A quick tour: dashboard, budgets, transactions, cash flow, payoff planner and the House side](docs/demo.gif)
 
 <p align="center"><img src="docs/screenshots/phone.png" alt="Phone layout in the Dusk and Light themes" width="560"></p>
 
@@ -30,11 +30,15 @@ leaving it.
 - Everyone has their own login and private side; the House side is shared only with the people you give access.
 - Two-step login, idle sign-out, a PIN lock for phones, "sign out everywhere", login history with new-device alerts, strict browser security headers.
 - Bank tokens, API keys, receipt photos, Home info files and notes are encrypted in the database.
-- AI is optional. A local model ([Ollama](https://ollama.com)) keeps everything at home; if you add a hosted model, a privacy filter swaps out names, account numbers and other personal details and disguises dollar amounts before anything is sent, then translates the answer back.
+- AI is optional. Both a local model and large-scale models through API calls are available ([Ollama](https://ollama.com)). The platform keeps everything at home; if you add a hosted model, a privacy filter swaps out names, account numbers and other personal details and disguises dollar amounts before anything is sent, then translates the answer back.
 
 ## Screenshots
 
 **Everyday money**
+
+| Dashboard | |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | |
 
 | Accounts | Review queue |
 | --- | --- |
@@ -91,7 +95,8 @@ Open `http://<your server>:8282` and create your login. The first person becomes
 from **People**.
 
 **Just want to look around?** Set `DEMO_MODE=true` in `.env` before the first start. An empty database is filled
-with a made-up household; sign in as `alex` (or `sam`) with the password `demo-password`.
+with a made-up household; sign in as `alex` (or `sam`) with the password `demo-password`. Everyone uses that
+password, so also set `BIND=127.0.0.1` to keep the demo off your network.
 
 > ⚠️ **Keep `APP_SECRET` safe and never change it.** It encrypts bank tokens, API keys, two-step secrets, receipt
 > photos and notes. Without it those can't be opened, including in backups.
@@ -127,6 +132,7 @@ Everything is set in `.env` (see [`.env.example`](.env.example)):
 | `DB_PASSWORD` | Password for the bundled PostgreSQL | Required |
 | `APP_SECRET` | Encryption and session key. **Never change it.** | Required |
 | `PORT` | Port the web app listens on | `8282` |
+| `BIND` | `0.0.0.0` lets your home network reach it; `127.0.0.1` keeps it to this computer only | `0.0.0.0` |
 | `TZ` | Time zone for syncs, reminders and backups | `America/New_York` |
 | `SYNC_HOUR`, `SYNC_MINUTE` | Daily bank sync time | `6:00` |
 | `OLLAMA_URL` | Where your local Ollama runs (optional) | Docker host, port 11434 |
@@ -179,6 +185,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out.
 
 Fiscally Fit is meant to run on your own hardware, reachable only from your home network or a VPN. Please read
 [SECURITY.md](SECURITY.md) before exposing it anywhere else, and report vulnerabilities privately as described there.
+
+## How it was built
+
+Fiscally Fit was designed and directed by me and written with [Claude](https://claude.ai), Anthropic's AI model, as a
+coding partner. I decided what to build and how it should work, tested it on my own server with real use, and
+reviewed the changes; Claude wrote much of the code, the tests and the docs.
 
 ## License
 

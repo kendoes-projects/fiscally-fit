@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from . import ai, settings_store
 from .billing_month import LEDGER_SOURCES, house_txs, month_of
+from .datefmt import md
 from .models import BANK_SOURCES, Transaction
 from .stats import add_months
 
@@ -86,10 +87,10 @@ def check(db: Session, year: int, include_ok: bool = False) -> dict:
                         used |= {a.id, b.id}
                         add({**base, "kind": "duplicate", "rows": [_row(keep), _row(hide)],
                              "extra": float(-hide.amount),
-                             "why": f"{_money(a.amount)} shows up twice ({a.posted:%b %-d} and {b.posted:%b %-d}"
+                             "why": f"{_money(a.amount)} shows up twice ({md(a.posted)} and {md(b.posted)}"
                                     + (f", {a.account.name} and {b.account.name}" if a.account_id != b.account_id else "") + ").",
                              "alts": [], "fix": {"action": "hide", "hide_id": hide.id, "keep_id": keep.id,
-                                     "label": f"Hide the copy from {hide.posted:%b %-d}"}})
+                                     "label": f"Hide the copy from {md(hide.posted)}"}})
             # 2. an old typed / imported value next to the bank charge
             left = [t for t in bank if t.id not in used]
             if typed and left:
@@ -108,9 +109,9 @@ def check(db: Session, year: int, include_ok: bool = False) -> dict:
                 late = left[-1]
                 next_has = any(t.source not in LEDGER_SOURCES for t in months.get(nxt, []))
                 pin_early = {"action": "pin", "tx_id": early.id, "month": prev.strftime("%Y-%m"),
-                             "label": f"Count the {early.posted:%b %-d} payment for {prev:%B}"}
+                             "label": f"Count the {md(early.posted)} payment for {prev:%B}"}
                 pin_late = {"action": "pin", "tx_id": late.id, "month": nxt.strftime("%Y-%m"),
-                            "label": f"Count the {late.posted:%b %-d} payment for {nxt:%B}"}
+                            "label": f"Count the {md(late.posted)} payment for {nxt:%B}"}
                 options = []
                 if early.posted.day <= 10:
                     options.append(pin_early)
@@ -124,7 +125,7 @@ def check(db: Session, year: int, include_ok: bool = False) -> dict:
                                     "label": f"Always count {cat.name} paid on the 1st–{max(5, early.posted.day)}th for the month before"})
                 add({**base, "kind": "two_bills", "rows": [_row(t) for t in left], "extra": float(-left[0].amount),
                      "why": f"{cat.name} is usually paid once a month, but {m:%B} has {len(left)} payments "
-                            f"({', '.join(f'{t.posted:%b %-d} {_money(t.amount)}' for t in left)})."
+                            f"({', '.join(f'{md(t.posted)} {_money(t.amount)}' for t in left)})."
                             + ("" if prev_has else f" {prev:%B} has none.") + ("" if next_has or nxt >= end else f" {nxt:%B} has none."),
                      "fix": options[0] if options else None, "alts": options[1:]})
             # 4. far above normal

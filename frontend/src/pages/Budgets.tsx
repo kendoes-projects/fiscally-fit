@@ -215,6 +215,14 @@ function PlanImport({ onDone }: { onDone: (p: PlanSummary) => void }) {
     } catch (err) { setError((err as Error).message) }
     setBusy(false); e.target.value = ''
   }
+  const byHand = async () => {
+    setBusy(true); setError('')
+    try {
+      const r = await api.get<{ stages: Stage[]; categories: { id: number; name: string }[] }>('/api/budget-plan/blank')
+      setStages(r.stages); setCats(r.categories)
+    } catch (err) { setError((err as Error).message) }
+    setBusy(false)
+  }
   const setStage = (i: number, patch: Partial<Stage>) => setStages((ss) => ss!.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const setLine = (i: number, k: number, patch: Partial<PlanLine>) =>
     setStages((ss) => ss!.map((s, j) => (j === i ? { ...s, lines: s.lines.map((l, n) => (n === k ? { ...l, ...patch } : l)) } : s)))
@@ -228,11 +236,25 @@ function PlanImport({ onDone }: { onDone: (p: PlanSummary) => void }) {
   return (
     <section className="glass card">
       <h2>Import a budget plan</h2>
-      <div className="small muted">Upload the Budget PDFs from Edward Jones. You can pick several at once, one per stage of your plan.
-        Each stage takes over your budgets in the month it begins, and switches to the next one on its own.</div>
+      <div className="small muted">A plan is a set of monthly amounts that takes over your budgets in the month it starts. You can line
+        up several stages (say, "Pay off the car" from June, then "After the car" from next March) and each one switches over on its own.</div>
+      <details className="plan-help">
+        <summary>What can I import?</summary>
+        <ul className="small">
+          <li><b>A spreadsheet saved as CSV</b> (from Excel, Google Sheets, Numbers or any budgeting app). It needs two columns:
+            <code>line</code> (what the money is for) and <code>monthly</code> (the amount per month). Two optional columns,
+            <code>plan</code> and <code>starts</code> (like <code>2026-06</code>), put several stages in one file.
+            Without them, each file is one stage, and a month in the file name (like "Budget June 2026.csv") sets when it starts.</li>
+          <li><b>A budget PDF from an Edward Jones financial advisor</b>, if you have one. This is the only PDF layout it reads.</li>
+          <li><b>Nothing at all</b>: start by hand and type an amount for each of your categories.</li>
+        </ul>
+        <div className="small muted">After reading, you choose which of your categories each line counts toward. Income and savings lines start as "Don't budget".</div>
+      </details>
       <div className="form">
-        <label className="btn plain" style={{ display: 'inline-flex', alignItems: 'center' }}>{busy && !stages ? 'Reading…' : stages ? 'Choose different PDFs' : 'Choose PDFs'}
-          <input type="file" accept="application/pdf,.pdf" multiple onChange={read} hidden /></label>
+        <label className="btn plain" style={{ display: 'inline-flex', alignItems: 'center' }}>{busy && !stages ? 'Reading…' : stages ? 'Choose different files' : 'Choose CSV or PDF files'}
+          <input type="file" accept=".csv,.tsv,.txt,text/csv,application/pdf,.pdf" multiple onChange={read} hidden /></label>
+        <a className="btn plain" href="/api/budget-plan/template.csv" download>Download the CSV template</a>
+        <button className="btn plain" onClick={byHand} disabled={busy}>Start by hand</button>
       </div>
       {error && <div className="error">{error}</div>}
       {stages && stages.map((st, i) => {
@@ -246,7 +268,7 @@ function PlanImport({ onDone }: { onDone: (p: PlanSummary) => void }) {
               <span className="small muted" style={{ paddingBottom: 10 }}>{money0(budgeted)} budgeted{st.income ? ` of ${money0(st.income)} income` : ''}</span>
             </div>
             <div className="scroll"><table>
-              <thead><tr><th>Edward Jones line</th><th className="num">Per month</th><th>Budget it as</th></tr></thead>
+              <thead><tr><th>Line</th><th className="num">Per month</th><th>Budget it as</th></tr></thead>
               <tbody>{st.lines.map((l, k) => {
                 const isNew = l.map.startsWith('new:')
                 return (
