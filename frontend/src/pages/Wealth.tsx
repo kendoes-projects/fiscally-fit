@@ -4,6 +4,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { api } from '../api'
 import { Trend } from '../components/Charts'
 import { money, money0 } from '../format'
+import Growth from './wealth/Growth'
 
 interface Period { start: number; change: number; contributed: number; growth: number; growth_pct: number | null }
 interface Inv { id: number; name: string; institution: string | null; tax_type: string | null; tax_label: string; balance: number; as_of: string | null; manual: boolean; periods: Record<string, Period | null> }
@@ -15,21 +16,22 @@ interface Ret { ready: boolean; reason?: string; prefs: Prefs; saved: number; mo
   years?: number; paths?: Record<'low' | 'mid' | 'high', { age: number; value: number }[]>; ends?: Record<'low' | 'mid' | 'high', number>; gap?: number; on_track?: boolean; needed_monthly?: number; income_mid?: number }
 
 export default function Wealth() {
-  const [tab, setTab] = useState<'inv' | 'tax' | 'ret'>(() => (localStorage.getItem('ledger.wealthTab') as 'inv' | 'tax' | 'ret') || 'inv')
+  const [tab, setTab] = useState<'inv' | 'growth' | 'tax' | 'ret'>(() => (localStorage.getItem('ledger.wealthTab') as 'inv' | 'growth' | 'tax' | 'ret') || 'inv')
   const pick = (t: typeof tab) => { setTab(t); try { localStorage.setItem('ledger.wealthTab', t) } catch { /* ignore */ } }
   return (
     <>
       <div className="toolbar">
         <h1>Investments &amp; retirement</h1>
         <div className="seg desk-only" role="tablist">
-          {([['inv', 'Investments'], ['tax', 'Roth / 401(k) / HSA'], ['ret', 'Retirement']] as const).map(([k, l]) =>
+          {([['inv', 'Investments'], ['growth', 'Growth & returns'], ['tax', 'Roth / 401(k) / HSA'], ['ret', 'Retirement']] as const).map(([k, l]) =>
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{l}</button>)}
         </div>
         <select className="phone-only tab-select" aria-label="Section" value={tab} onChange={(e) => pick(e.target.value as typeof tab)}>
-          <option value="inv">Investments</option><option value="tax">Roth / 401(k) / HSA</option><option value="ret">Retirement</option>
+          <option value="inv">Investments</option><option value="growth">Growth &amp; returns</option><option value="tax">Roth / 401(k) / HSA</option><option value="ret">Retirement</option>
         </select>
       </div>
       {tab === 'inv' && <Investments />}
+      {tab === 'growth' && <Growth />}
       {tab === 'tax' && <TaxAccounts />}
       {tab === 'ret' && <Retirement />}
       <div className="small muted">Estimates to plan with, not investment or tax advice.</div>

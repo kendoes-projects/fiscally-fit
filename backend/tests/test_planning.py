@@ -52,7 +52,7 @@ def test_timeline_has_past_and_future(client):
 
 
 def test_investments_tax_limits_and_retirement(client):
-    roth = next(a for a in client.get("/api/accounts").json() if a["type"] == "investment")
+    roth = next(a for a in client.get("/api/accounts").json() if a["type"] == "investment" and "Roth" in a["name"])
     assert roth["tax_type"] == "roth_ira"
     inv = client.get("/api/wealth/investments").json()
     assert inv["total"] > 0

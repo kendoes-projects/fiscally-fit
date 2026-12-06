@@ -21,7 +21,8 @@ leaving it.
 - Budgets with month-by-month history, "breathing room" (what's left across budgets) and moving money between them.
 - Safe-to-spend until payday, a cash-flow calendar with low-balance warnings, set-asides for yearly costs, goals.
 - Debt: payoff planner, principal vs. interest by month, student and auto loan tracking.
-- Investments and retirement: balances and growth, Roth/401(k)/HSA contribution limits, a retirement projection, what-if scenarios, assets and their running cost, a money timeline, a monthly statement with a health score.
+- Investments and retirement: growth and returns over a month, a year or ten years (money put in vs. what it's worth,
+  by stocks, bonds, crypto and by retirement vs. taxable accounts, with past years typed in or imported), balances, Roth/401(k)/HSA contribution limits, a retirement projection, what-if scenarios, assets and their running cost, a money timeline, a monthly statement with a health score.
 
 **The shared House side**
 - Two people, one joint account: who put in what, each person's share, settle-up each month, a spreadsheet view, a double-count check, an upkeep schedule, a shopping list, and a private read-only link for the other person.
@@ -63,8 +64,8 @@ leaving it.
 | Payoff planner | Principal vs. interest |
 | --- | --- |
 | ![Debt payoff planner](docs/screenshots/debt-plan.png) | ![Principal vs. interest by month](docs/screenshots/debt.png) |
-| **Investments & retirement** | |
-| ![Investments](docs/screenshots/investments.png) | |
+| **Investments & retirement** | **Growth & returns** |
+| ![Investments](docs/screenshots/investments.png) | ![Growth and returns over 10 years](docs/screenshots/growth.png) |
 
 **The House side**
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Growth & returns** (Investments page): money put in vs. what it's worth and how much is growth, for this month, this
+  year, 1/3/5/10 years, everything or your own dates; by kind of investment (stocks, bonds, crypto, cash…, with mixed
+  accounts split by percentage) and by kind of account; a money-weighted return % and per-year %; year by year; and a
+  way to type in or import past years from old statements.
+- Settings search, a welcome tour, CSV budget plans (with a template, or start by hand), Undo in Review.
+- Fixes: dates on Windows, backups no longer report success when the dump failed, `BIND` setting.
+
 ## 1.0.0: first public release
 
 Everything listed in the README, plus the groundwork for running it as an open-source project:

@@ -995,3 +995,12 @@ details.sub-card[open] { gap: 14px; }
 .settings-search .ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text2); pointer-events: none; }
 .settings-page > .card.search-miss { display: none !important; }
 .settings-none { padding: 18px; }
+
+/* Growth & returns */
+.growth-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.bar-mini { height: 4px; border-radius: 3px; background: rgba(127,127,127,.18); margin-top: 5px; max-width: 180px; }
+.bar-mini span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #3629b7, #4eb4ff); }
+.holdings-form { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; padding: 6px 0; }
+.holdings-form .stack, .mix-grid .stack { display: flex; flex-direction: column; gap: 4px; }
+.mix-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; width: 100%; }
+.mix-grid input { width: 100%; }

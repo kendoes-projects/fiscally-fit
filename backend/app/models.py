@@ -104,6 +104,10 @@ class Account(Base):
     loan_kind: Mapped[str | None] = mapped_column(String(10))  # loans tab it belongs to: student (default) / auto
     # tax treatment of an investment/savings account: roth_ira, trad_ira, 401k, roth_401k, hsa, 529, brokerage
     tax_type: Mapped[str | None] = mapped_column(String(12))
+    # what the money is invested in, for Growth & returns: stocks / bonds / crypto / cash / real_estate / other / mix,
+    # and for "mix" the split as JSON, e.g. {"stocks": 70, "bonds": 30}
+    asset_class: Mapped[str | None] = mapped_column(String(12))
+    asset_mix: Mapped[str | None] = mapped_column(Text)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     interest_rate: Mapped[Decimal | None] = mapped_column(Numeric(7, 3))
     original_principal: Mapped[Decimal | None] = mapped_column(Money)
@@ -115,6 +119,17 @@ class Account(Base):
     @property
     def label(self) -> str:
         return self.display_name or self.name
+
+
+class InvestmentFlow(Base):
+    """Money you put into (positive) or took out of (negative) an investment account, typed in or imported for
+    the years before its transactions were in the app. Growth & returns adds these to the transactions it finds."""
+    __tablename__ = "investment_flows"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    date: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Money)
+    note: Mapped[str | None] = mapped_column(String(80))
 
 
 class BalanceSnapshot(Base):

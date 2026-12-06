@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import house, security
-from .models import Account, BalanceSnapshot, Budget, Category, Chore, Goal, Item, SetAside, Transaction, User
+from .models import Account, BalanceSnapshot, Budget, Category, Chore, Goal, InvestmentFlow, Item, SetAside, Transaction, User
 from .seed import seed_categories, seed_personal
 
 DEMO_PASSWORD = "demo-password"
@@ -164,6 +164,7 @@ def create(db: Session, months: int = 7, seed: int = 7, today: date | None = Non
             sav.add(on(28), round(float(sav.balance) * 0.04 / 12, 2), "INTEREST PAID", "Interest", pc("Other income"))
             chk.add(on(28), -200, "EVERGREEN INVESTMENTS ROTH", "Evergreen Investments", pc("Investing"))
             roth_bal += D("200") + (roth_bal * D(str(rnd.uniform(-0.02, 0.025)))).quantize(D("0.01"))
+            db.add(InvestmentFlow(account_id=roth.id, date=on(28), amount=D("200"), note="monthly contribution"))
         # Sam's everyday spending
         for d in days:
             if rnd.random() < 0.45:
@@ -186,7 +187,9 @@ def create(db: Session, months: int = 7, seed: int = 7, today: date | None = Non
         b.acct.balance, b.acct.balance_date = b.balance, today
     loan.balance, loan.balance_date = loan_bal, today
     roth.balance, roth.balance_date = roth_bal, today
+    roth.asset_class, roth.asset_mix = "mix", '{"stocks": 90, "bonds": 10}'
     db.add_all(snaps)
+    _investment_history(db, A, alex, roth, first, rnd)
 
     for name, amount in (("Groceries", 420), ("Dining", 160), ("Gas & auto", 150), ("Subscriptions", 30), ("Shopping", 180)):
         db.add(Budget(book="personal", owner_id=alex.id, category_id=pc(name), amount=D(amount), warn_pct=80))
@@ -202,3 +205,40 @@ def create(db: Session, months: int = 7, seed: int = 7, today: date | None = Non
     db.add(Chore(name="Clean the dryer vent", every_n=6, every_unit="months", next_due=today - timedelta(days=3)))
     db.commit()
     return {"alex": alex.id, "sam": sam.id}
+
+
+def _investment_history(db: Session, A, alex: User, roth: Account, first: date, rnd: random.Random) -> None:
+    """Years of made-up investment history, so Growth & returns has something to show over 3, 5 and 10 years:
+    the Roth IRA's earlier years (as if typed in from old statements), a taxable brokerage and a crypto wallet."""
+    today = date.today()
+    # Roth IRA: yearly values and contributions back to 2017, leading up to where the monthly history starts
+    years = list(range(today.year - 9, first.year))
+    bal = D("0")
+    path = []
+    for y in years:
+        put = D("5500") if y < 2019 else D("6000")
+        bal = (bal + put) * D(str(1 + rnd.uniform(-0.08, 0.2)))
+        path.append((date(y, 12, 31), bal.quantize(D("0.01")), put))
+    if path:  # scale so the last typed year meets the start of the monthly history
+        start = db.scalar(select(BalanceSnapshot.balance).where(BalanceSnapshot.account_id == roth.id)
+                          .order_by(BalanceSnapshot.date).limit(1)) or D("9400")
+        k = start / path[-1][1]
+        for d, b, put in path:
+            db.add(BalanceSnapshot(account_id=roth.id, date=d, balance=(b * k).quantize(D("0.01"))))
+            db.add(InvestmentFlow(account_id=roth.id, date=d, amount=(put * k).quantize(D("0.01")), note="from old statements"))
+    # a taxable brokerage, 80/20 stocks and bonds, monthly since 6 years ago
+    brokerage = A(name="Brokerage", institution="Evergreen Investments", type="investment", book="personal",
+                  owner_id=alex.id, is_manual=True, tax_type="brokerage", asset_class="mix",
+                  asset_mix='{"stocks": 80, "bonds": 20}')
+    crypto = A(name="Crypto wallet", institution="Coin Exchange", type="investment", book="personal", owner_id=alex.id,
+               is_manual=True, asset_class="crypto")
+    db.add_all([brokerage, crypto])
+    db.flush()
+    for acct, months, monthly, lo, hi in ((brokerage, 72, D("250"), -0.04, 0.05), (crypto, 36, D("50"), -0.22, 0.25)):
+        bal = D("0")
+        for i in range(months, -1, -1):
+            m_end = _month_start(today, i - 1) - timedelta(days=1) if i else today
+            bal = (bal * D(str(1 + rnd.uniform(lo, hi)))).quantize(D("0.01")) + monthly
+            db.add(InvestmentFlow(account_id=acct.id, date=m_end, amount=monthly, note="monthly contribution"))
+            db.add(BalanceSnapshot(account_id=acct.id, date=m_end, balance=bal))
+        acct.balance, acct.balance_date = bal, today
