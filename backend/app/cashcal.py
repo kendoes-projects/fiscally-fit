@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from . import settings_store
 from .access import account_clause
+from .datefmt import md, wmd
 from .models import Account, Transaction
 from .recurring import _norm, detect, manual_next
 from .stats import add_months
@@ -290,8 +291,8 @@ def warn(db: Session, today: date, client=None) -> bool:
             settings_store.put(db, "last_lowbal", key)
             db.commit()
             d = date.fromisoformat(dip["date"])
-            pay = f" before payday on {date.fromisoformat(dip['payday']):%b %-d}" if dip.get("payday") else ""
+            pay = f" before payday on {md(date.fromisoformat(dip['payday']))}" if dip.get("payday") else ""
             return push(db, f"{a.label} may run low",
-                        f"{a.label} dips to ${dip['balance']:,.0f} on {d:%a %b %-d}{pay}. "
+                        f"{a.label} dips to ${dip['balance']:,.0f} on {wmd(d)}{pay}. "
                         f"{'The House' if book == 'house' else 'Your'} low-balance line is ${r['threshold']:,.0f}.", link=link, tags="warning", priority=4, client=client)
     return False

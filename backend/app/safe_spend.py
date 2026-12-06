@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from . import cashcal, settings_store
+from .datefmt import md, wmd
 
 HORIZONS = {"payday": None, "7": 7, "14": 14, "30": 30}
 
@@ -53,7 +54,7 @@ def compute(db: Session, account_id: int | None = None, horizon: str | None = No
     payday = next((r["date"] for r in days if any(e["kind"] == "payday" for e in r["events"])), None)
     if horizon == "payday" and payday:
         end = date.fromisoformat(payday)
-        label = f"until your paycheck on {end:%a %b %-d}"
+        label = f"until your paycheck on {wmd(end)}"
     else:
         n = HORIZONS.get(horizon) or 14
         end = today + timedelta(days=n)
@@ -88,7 +89,7 @@ def compute(db: Session, account_id: int | None = None, horizon: str | None = No
     if horizon == "payday" and not payday:
         warnings.append("No paycheck found into this account in the next 45 days.")
     if raw < 0:
-        reason = (f"Your balance is projected to reach {_m(low['balance'])} on {date.fromisoformat(low['date']):%b %-d}, "
+        reason = (f"Your balance is projected to reach {_m(low['balance'])} on {md(date.fromisoformat(low['date']))}, "
                   f"below your {_m(line)} line" + (f" plus {_m(hold)} for set-asides" if hold else "") + ".")
     else:
         reason = None

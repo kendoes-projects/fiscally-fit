@@ -1,5 +1,5 @@
 # dependencies and builds
-frontend/node_modules/
+node_modules
 frontend/dist/
 backend/static/
 __pycache__/
