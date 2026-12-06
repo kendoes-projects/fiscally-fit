@@ -30,7 +30,7 @@ export default function Duplicates() {
   }
   const runCleanup = async () => {
     const r = await api.post<{ hidden: number }>(`/api/duplicates/csv-cleanup?book=${book}`)
-    setNote(`Hid ${r.hidden} CSV row${r.hidden === 1 ? '' : 's'} that your bank also has. Their categories and notes moved to the bank's version.`)
+    setNote(r.hidden === 0 ? 'No CSV rows matched what your bank sent, so nothing was hidden.' : `Hid ${r.hidden} CSV row${r.hidden === 1 ? '' : 's'} that your bank also has. Their categories and notes moved to the bank's version.`)
     load()
   }
   const undoCleanup = async () => {

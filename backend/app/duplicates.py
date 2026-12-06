@@ -3,8 +3,11 @@
 Common causes in this app:
 - a month typed into the spreadsheet / imported from the old sheet, and the same bill arriving from the bank;
 - a transaction added by hand that later also syncs from SimpleFIN;
+- the same account coming in from two bank feeds (SimpleFIN and Plaid);
 - the bank re-issuing a charge with a new id.
-Nothing is deleted: a confirmed duplicate gets `duplicate_of` set and is left out of every total.
+Pending charges that later post are already swapped for the posted version when the bank syncs, so two *posted*
+charges that each carry their own bank id are treated as two real purchases unless they're word-for-word the same
+on the same day. Nothing is deleted: a confirmed duplicate gets `duplicate_of` set and is left out of every total.
 """
 from collections import defaultdict
 from decimal import Decimal
@@ -32,6 +35,14 @@ def _sim(a: Transaction, b: Transaction) -> float:
     if not x or not y:
         return 0.0
     return SequenceMatcher(None, x, y).ratio()
+
+
+def _text(t: Transaction) -> str:
+    return " ".join((t.description or t.payee or "").lower().split())
+
+
+def _feed(t: Transaction) -> str:
+    return {"plaid": "Plaid", "simplefin": "SimpleFIN"}.get(t.source, t.source)
 
 
 def _different_people(a: Transaction, b: Transaction) -> bool:
@@ -70,11 +81,25 @@ def _judge(a: Transaction, b: Transaction, sa: str, sb: str, exact: bool) -> tup
             return "likely", "Added by hand and also came from the bank"
         return "possible", "Added by hand; a bank charge with the same amount is a few days away"
     # bank vs bank
-    if sim < 0.6:
+    if a.source != b.source and a.source in BANK_SOURCES and b.source in BANK_SOURCES:
+        # SimpleFIN and Plaid both bringing in the same charge
+        if sim >= 0.5 or days <= 1:
+            return "likely", f"The same charge came in from both {_feed(a)} and {_feed(b)}"
         return None
     if a.account_id != b.account_id:
-        return "possible", "The same charge appears on two accounts"
-    return "possible", "Same amount and merchant within a few days — could be two real purchases"
+        if sim < 0.85 or days > 1:
+            return None
+        return "possible", "The same charge appears on two accounts on the same day"
+    # Same account, same feed. The bank gave each its own id, and pending charges were already swapped for their
+    # posted versions at sync, so these are normally two real purchases (two coffees, auto-invest buys of different
+    # funds). Only a word-for-word repeat on the same day looks like the bank sending one charge twice.
+    if a.simplefin_id and b.simplefin_id and a.simplefin_id != b.simplefin_id:
+        if days > 0 or _text(a) != _text(b) or (a.account and a.account.type == "investment"):
+            return None
+        return "possible", "The bank sent the exact same charge twice on the same day (it can also be two real purchases)"
+    if sim < 0.8:
+        return None
+    return "possible", "Same amount and merchant within a few days (could be two real purchases)"
 
 
 def find_duplicates(db: Session, book: str) -> list[dict]:
