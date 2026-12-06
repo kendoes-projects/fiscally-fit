@@ -180,6 +180,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is laid out.
 Fiscally Fit is meant to run on your own hardware, reachable only from your home network or a VPN. Please read
 [SECURITY.md](SECURITY.md) before exposing it anywhere else, and report vulnerabilities privately as described there.
 
+## How it was built
+
+Fiscally Fit was designed and directed by me and written with [Claude](https://claude.ai), Anthropic's AI model, as a
+coding partner. I decided what to build and how it should work, tested it on my own server with real use, and
+reviewed the changes; Claude wrote much of the code, the tests and the docs.
+
 ## License
 
 [GNU AGPL-3.0](LICENSE). You can use, change and share it; if you run a changed version as a service for other
