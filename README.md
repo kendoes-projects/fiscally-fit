@@ -4,7 +4,7 @@
 side for the bills you split with the person you live with. It runs on your own server, with your bank data never
 leaving it.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![A quick tour: dashboard, budgets, transactions, cash flow, payoff planner and the House side](docs/demo.gif)
 
 <p align="center"><img src="docs/screenshots/phone.png" alt="Phone layout in the Dusk and Light themes" width="560"></p>
 
@@ -35,6 +35,10 @@ leaving it.
 ## Screenshots
 
 **Everyday money**
+
+| Dashboard | |
+| --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | |
 
 | Accounts | Review queue |
 | --- | --- |
