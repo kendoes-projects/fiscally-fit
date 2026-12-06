@@ -967,3 +967,31 @@ details.sub-card[open] { gap: 14px; }
 .getting-started ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
 .getting-started li { display: flex; flex-direction: column; }
 .getting-started li.done b { text-decoration: line-through; opacity: 0.6; }
+
+/* Budget plan import: "What can I import?" */
+.plan-help { margin: 10px 0 4px; }
+.plan-help summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.plan-help ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
+.plan-help code { font-size: 12px; padding: 1px 5px; border-radius: 5px; background: rgba(127,127,127,.18); }
+
+/* Welcome tour */
+.tour-scrim { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 18px;
+  background: rgba(8, 6, 20, .55); backdrop-filter: blur(3px); animation: tourIn .2s ease-out; }
+.tour { width: min(480px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.tour-head { display: flex; align-items: center; gap: 10px; }
+.tour-head .logo { width: 30px; height: 30px; }
+.tour-head .btn { margin-left: auto; }
+.tour h2 { margin: 2px 0 0; }
+.tour p { margin: 0; line-height: 1.6; color: var(--text); }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--text2); opacity: .35; }
+.tour-dots span.on { opacity: 1; width: 18px; border-radius: 4px; background: var(--accent, #4eb4ff); }
+.tour-actions { justify-content: flex-end; }
+@keyframes tourIn { from { opacity: 0 } to { opacity: 1 } }
+
+/* Settings search */
+.settings-search { position: relative; max-width: 460px; }
+.settings-search input { width: 100%; padding-left: 36px; }
+.settings-search .ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text2); pointer-events: none; }
+.settings-page > .card.search-miss { display: none !important; }
+.settings-none { padding: 18px; }

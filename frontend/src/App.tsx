@@ -1,4 +1,5 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react'
+import Tour from './components/Tour'
 import LogoMark from './components/LogoMark'
 import type React from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -331,6 +332,7 @@ function MainApp() {
           </Suspense>
         </main>
       </div>
+      <Tour />
     </AppCtx.Provider>
   )
 }

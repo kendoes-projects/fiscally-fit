@@ -15,6 +15,8 @@ export default function Review() {
   const [smart, setSmart] = useState(false)
   const [offer, setOffer] = useState<{ id: number; payee: string; n: number; cat: string } | null>(null)
   const [error, setError] = useState('')
+  // the last thing you did here, so it can be undone
+  const [undo, setUndo] = useState<{ label: string; ids?: number[]; week?: string; cat?: { id: number; was: number | null } } | null>(null)
 
   const load = useCallback(() => {
     api.get<{ items: ReviewTx[]; count: number; wrap: WeekWrap | null }>('/api/review', { book })
@@ -28,11 +30,23 @@ export default function Review() {
     setError('')
     try { await fn() } catch (e) { setError((e as Error).message || 'That didn\'t work. Try again.') }
   }
-  const accept = (ids: number[]) => run(async () => { await api.post('/api/review/accept', { book, ids }); load() })
+  type Marked = { reviewed: number; ids: number[]; week?: string }
+  const plural = (n: number) => `${n} transaction${n === 1 ? '' : 's'}`
+  const accept = (ids: number[]) => run(async () => {
+    const r = await api.post<Marked>('/api/review/accept', { book, ids })
+    setUndo({ label: `Marked ${plural(r.reviewed)} reviewed.`, ids: r.ids }); load()
+  })
   const setCat = (t: ReviewTx, cid: string) => run(async () => {
     const out = await api.patch<Tx>(`/api/transactions/${t.id}`, { category_id: Number(cid) })
+    setUndo({ label: `${t.payee} moved to ${out.category ?? 'a new category'}.`, cat: { id: t.id, was: t.category_id ?? null } })
     if (out.same_payee) setOffer({ id: t.id, payee: t.payee, n: out.same_payee, cat: out.category ?? '' })
     load()
+  })
+  const doUndo = () => run(async () => {
+    if (!undo) return
+    if (undo.cat) await api.patch(`/api/transactions/${undo.cat.id}`, undo.cat.was == null ? { clear_category: true } : { category_id: undo.cat.was })
+    if (undo.ids?.length || undo.week) await api.post('/api/review/undo', { book, ids: undo.ids ?? [], week: undo.week })
+    setUndo(null); load()
   })
   const applyPayee = () => run(async () => {
     if (!offer) return
@@ -40,8 +54,14 @@ export default function Review() {
     setOffer(null)
     load()
   })
-  const allDone = () => run(async () => { await api.post('/api/review/all', { book }); load() })
-  const finishWeek = () => run(async () => { await api.post('/api/review/finish-week', { book }); load() })
+  const allDone = () => run(async () => {
+    const r = await api.post<Marked>('/api/review/all', { book })
+    setUndo({ label: `Marked ${plural(r.reviewed)} reviewed.`, ids: r.ids }); load()
+  })
+  const finishWeek = () => run(async () => {
+    const r = await api.post<Marked>('/api/review/finish-week', { book })
+    setUndo({ label: `Week finished${r.reviewed ? `, ${plural(r.reviewed)} marked reviewed` : ''}.`, ids: r.ids, week: r.week }); load()
+  })
   const cats = categories.filter((c) => c.book === book)
 
   return (
@@ -57,6 +77,12 @@ export default function Review() {
       </div>
       {smart && <SmartSort onClose={() => setSmart(false)} onApplied={load} />}
       {error && <div className="error">{error}</div>}
+      {undo && (
+        <div className="glass banner info undo-bar" role="status">
+          <span>{undo.label}</span>
+          <span><button className="btn small" onClick={doUndo}>Undo</button> <button className="btn plain small" onClick={() => setUndo(null)} aria-label="Dismiss">✕</button></span>
+        </div>
+      )}
       {data?.wrap && <WrapCard w={data.wrap} onFinish={finishWeek} />}
       {offer && (
         <div className="glass banner info">
@@ -102,6 +128,8 @@ function WrapCard({ w, onFinish }: { w: WeekWrap; onFinish: () => void }) {
         <h2>Wrap up your week · {shortDate(w.start)}–{shortDate(w.end)}</h2>
         <button className="btn" onClick={onFinish}>Finish week</button>
       </div>
+      <div className="small muted">A look back at the week, shown from {w.book === 'house' ? 'the House' : 'your'} wrap-up day on. It's optional:
+        "Finish week" marks everything up to {shortDate(w.end)} as reviewed and puts this card away until next week. You can undo it right after.</div>
       <div className="tiles">
         <div className="tile"><div className="label">Spent</div><div className="value">{money0(w.spent)}</div>
           <div className={'sub' + (diff && diff > 0 ? ' up' : '')}>{diff == null ? '—' : `${diff > 0 ? '▲' : '▼'} ${money0(Math.abs(diff))} vs a usual week`}</div></div>

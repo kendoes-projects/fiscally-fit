@@ -12,6 +12,7 @@ import { AccountSection } from './settings/AccountSection'
 import { AIStatus, CloudAISection } from './settings/CloudAISection'
 import { TwoStepSection } from './settings/TwoStepSection'
 import { AwaySection } from './settings/AwaySection'
+import { startTour } from '../components/Tour'
 
 const SOURCE_URL = 'https://github.com/kendoes-projects/fiscally-fit'
 
@@ -63,6 +64,31 @@ export default function Settings() {
     root.addEventListener('click', onClick)
     return () => root.removeEventListener('click', onClick)
   }, [])
+  // search: hide the sections that don't mention what you typed (and open the matching ones on phones)
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState<number | null>(null)
+  useEffect(() => {
+    const root = page.current
+    if (!root) return
+    const apply = () => {
+      const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+      let n = 0
+      root.querySelectorAll<HTMLElement>(':scope > .card').forEach((sec) => {
+        const text = (sec.textContent + ' ' + (sec.dataset.keywords ?? '') + ' ' +
+          Array.from(sec.querySelectorAll('input, textarea')).map((el) => (el as HTMLInputElement).placeholder).join(' ')).toLowerCase()
+        const match = !words.length || words.every((w) => text.includes(w))
+        sec.classList.toggle('search-miss', !match)
+        if (words.length && match) { sec.classList.add('unfolded'); sec.dataset.searchOpened = '1'; n++ }
+        if (!words.length && sec.dataset.searchOpened) { sec.classList.remove('unfolded'); delete sec.dataset.searchOpened }
+      })
+      setHits(words.length ? n : null)
+    }
+    apply()
+    if (!q.trim()) return
+    const mo = new MutationObserver(() => { mo.disconnect(); apply(); mo.observe(root, { childList: true, subtree: true }) })
+    mo.observe(root, { childList: true, subtree: true })
+    return () => mo.disconnect()
+  }, [q])
   const pickTheme = (t: string) => {
     localStorage.setItem('ledger.theme', t)
     document.documentElement.className = t
@@ -72,7 +98,13 @@ export default function Settings() {
   return (
     <div className="settings-page" ref={page}>
       <h1>Settings</h1>
-      <section className="glass card first">
+      <div className="settings-search">
+        <span className="ico" aria-hidden="true">⌕</span>
+        <input type="search" placeholder="Search settings: bank, AI, PIN, theme, notifications…" value={q}
+          onChange={(e) => setQ(e.target.value)} aria-label="Search settings" />
+      </div>
+      {hits === 0 && <div className="glass settings-none small muted">Nothing in Settings matches "{q}". Try a shorter word, like "bank" or "alert".</div>}
+      <section className="glass card first" data-keywords="bank connect sync accounts token">
         <h2>SimpleFIN</h2>
         {sync?.connected ? (
           <>
@@ -114,11 +146,12 @@ export default function Settings() {
           ))}
         </div>
       </section>
-      <section className="glass card">
+      <section className="glass card" data-keywords="help tour onboarding version license">
         <h2>About</h2>
         <div className="small muted">Fiscally Fit {__APP_VERSION__} · free software under the GNU AGPL-3.0.{' '}
           <a href={SOURCE_URL} target="_blank" rel="noreferrer">Source code</a> ·{' '}
           <a href={SOURCE_URL + '/issues'} target="_blank" rel="noreferrer">Report a problem</a></div>
+        <div className="form"><button className="btn plain" onClick={startTour}>Replay the welcome tour</button></div>
       </section>
     </div>
   )

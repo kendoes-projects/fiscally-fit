@@ -39,24 +39,35 @@ def count(db: Session, book: str) -> int:
     return db.scalar(_base(book).where(Transaction.reviewed.is_(False)).with_only_columns(func.count(Transaction.id))) or 0
 
 
-def accept(db: Session, book: str, ids: list[int]) -> int:
-    n = 0
-    for t in db.scalars(_base(book).where(Transaction.id.in_(ids or [-1]))):
+def accept(db: Session, book: str, ids: list[int]) -> list[int]:
+    """Mark these as reviewed; returns the ids that changed (so the action can be undone)."""
+    done = []
+    for t in db.scalars(_base(book).where(Transaction.id.in_(ids or [-1]), Transaction.reviewed.is_(False))):
         t.reviewed = True
-        n += 1
+        done.append(t.id)
     db.commit()
-    return n
+    return done
 
 
-def mark_all(db: Session, book: str, start: date | None = None, end: date | None = None) -> int:
+def mark_all(db: Session, book: str, start: date | None = None, end: date | None = None) -> list[int]:
     q = _base(book).where(Transaction.reviewed.is_(False))
     if start:
         q = q.where(Transaction.posted >= start)
     if end:
         q = q.where(Transaction.posted < end)
-    n = 0
+    done = []
     for t in db.scalars(q):
         t.reviewed = True
+        done.append(t.id)
+    db.commit()
+    return done
+
+
+def unaccept(db: Session, book: str, ids: list[int]) -> int:
+    """Undo: put these back in the Review inbox."""
+    n = 0
+    for t in db.scalars(_base(book).where(Transaction.id.in_(ids or [-1]))):
+        t.reviewed = False
         n += 1
     db.commit()
     return n

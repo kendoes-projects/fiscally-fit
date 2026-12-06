@@ -1,7 +1,9 @@
-"""Budget plans: monthly amounts from an advisor's budget (Edward Jones PDFs today), in stages that take over
+"""Budget plans: monthly amounts from a spreadsheet (CSV) or an advisor's budget PDF, in stages that take over
 your personal budgets on their start month. E.g. "Car Loan Payoff" from June 2026, then "Student Loan Payoff"
 from January 2028: on Jan 1 2028 the budgets switch by themselves.
 """
+import csv
+import io
 import json
 import re
 import uuid
@@ -89,6 +91,97 @@ def parse_edward_jones(text: str, filename: str = "") -> dict:
             buf.append(line)
     income = sum(ln["amount"] for ln in lines if ln["label"] == "Paychecks/Salary")
     return {"name": name, "starts": starts, "lines": lines, "income": income, "source": "Edward Jones"}
+
+
+# ---------------------------------------------------------------- CSV plans (any source)
+
+CSV_TEMPLATE = (
+    "plan,starts,line,monthly\n"
+    "Pay off the car,2026-06,Groceries,450\n"
+    "Pay off the car,2026-06,Dining,150\n"
+    "Pay off the car,2026-06,Gas & auto,180\n"
+    "Pay off the car,2026-06,Subscriptions,40\n"
+    "Pay off the car,2026-06,Paychecks/Salary,4200\n"
+    "After the car,2027-03,Groceries,450\n"
+    "After the car,2027-03,Dining,220\n"
+    "After the car,2027-03,Travel,200\n"
+)
+
+_COLS = {
+    "line": ("line", "category", "item", "name", "budget", "description"),
+    "amount": ("monthly", "amount", "per month", "permonth", "month", "monthly amount", "value"),
+    "plan": ("plan", "stage", "plan name"),
+    "starts": ("starts", "start", "start month", "from", "begins"),
+}
+
+
+def _month(raw: str) -> str | None:
+    raw = (raw or "").strip()
+    m = re.match(r"^(\d{4})-(\d{1,2})", raw)
+    if m:
+        return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"
+    m = re.match(r"^(\d{1,2})/(\d{4})$", raw)
+    if m:
+        return f"{int(m.group(2)):04d}-{int(m.group(1)):02d}"
+    m = re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})",
+                  raw, re.I)
+    return f"{int(m.group(2)):04d}-{MONTHS[m.group(1).lower()]:02d}" if m else None
+
+
+def _money(raw: str) -> float | None:
+    cleaned = re.sub(r"[^\d.\-]", "", raw or "")
+    try:
+        return round(float(cleaned), 2) if cleaned not in ("", "-", ".") else None
+    except ValueError:
+        return None
+
+
+def parse_csv(text: str, filename: str = "") -> list[dict]:
+    """A plan from a spreadsheet: a 'line' (or 'category') column and a 'monthly' (or 'amount') column.
+    Optional 'plan' and 'starts' (YYYY-MM) columns put several stages in one file; otherwise the file is one
+    stage, named after the file, starting in a month named in the file name (e.g. 'Budget June 2026.csv')."""
+    text = text.lstrip("\ufeff")
+    try:
+        dialect = csv.Sniffer().sniff(text[:2048], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    rows = list(csv.reader(io.StringIO(text), dialect))
+    rows = [r for r in rows if any(c.strip() for c in r)]
+    if not rows:
+        return []
+    header = [re.sub(r"\s+", " ", c.strip().lower()) for c in rows[0]]
+    idx = {k: next((i for i, h in enumerate(header) if h in names), None) for k, names in _COLS.items()}
+    body = rows[1:]
+    if idx["line"] is None or idx["amount"] is None:  # no header row: assume "line, amount"
+        idx = {"line": 0, "amount": 1, "plan": None, "starts": None}
+        body = rows
+    base = re.sub(r"\.(csv|tsv|txt)$", "", filename, flags=re.I) or "My plan"
+    stages: dict[tuple[str, str | None], dict] = {}
+    for r in body:
+        def col(k: str, r: list[str] = r) -> str:
+            i = idx[k]
+            return r[i].strip() if i is not None and i < len(r) else ""
+        label, amount = col("line"), _money(col("amount"))
+        if not label or amount is None:
+            continue
+        name = col("plan") or base
+        starts = _month(col("starts")) or _month(name) or _month(filename)
+        st = stages.setdefault((name, starts), {"name": name, "starts": starts, "lines": [], "income": 0.0,
+                                                "source": "CSV"})
+        if _squash(label) in {"paycheckssalary", "income", "salary", "paycheck", "paychecks", "takehomepay"}:
+            st["income"] += amount
+            label = "Paychecks/Salary"
+        st["lines"].append({"label": label, "amount": amount})
+    return list(stages.values())
+
+
+def read_file(data: bytes, filename: str, pdf_text) -> list[dict]:
+    """Turn one uploaded file into plan stages (a CSV can hold several; a PDF is one)."""
+    if data[:5] == b"%PDF-":
+        p = parse_edward_jones(pdf_text(data), filename)
+        return [p] if p["lines"] else []
+    text = data.decode("utf-8-sig", "ignore")
+    return parse_csv(text, filename)
 
 
 def _my_categories(db: Session) -> list[Category]:

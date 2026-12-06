@@ -127,14 +127,28 @@ async def read_budget_plan(files: list[UploadFile] = File(...), db: Session = De
         if len(data) > 15 * 1024 * 1024:
             raise HTTPException(400, f"{f.filename} is too big")
         try:
-            text = _loans.pdf_text(data) if data[:5] == b"%PDF-" else data.decode("utf-8", "ignore")
+            stages = budget_plans.read_file(data, f.filename or "", _loans.pdf_text)
         except Exception:
             raise HTTPException(400, f"Couldn't read {f.filename}")
-        p = budget_plans.parse_edward_jones(text, f.filename or "")
-        if not p["lines"]:
-            raise HTTPException(400, f"No budget lines found in {f.filename}. Upload the Budget PDF from Edward Jones.")
-        out.append({**p, "lines": budget_plans.default_mapping(db, p["lines"])})
+        if not stages:
+            raise HTTPException(400, f"No budget lines found in {f.filename}. Use a CSV with a 'line' column and a "
+                                     "'monthly' column (download the template), or an Edward Jones budget PDF.")
+        out += [{**p, "lines": budget_plans.default_mapping(db, p["lines"])} for p in stages]
     return {"stages": sorted(out, key=lambda x: x["starts"] or ""), "categories": budget_plans.summary(db)["categories"]}
+
+@router.get("/api/budget-plan/template.csv")
+def budget_plan_template(_=auth):
+    from fastapi.responses import Response
+    return Response(budget_plans.CSV_TEMPLATE, media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="budget-plan-template.csv"'})
+
+@router.get("/api/budget-plan/blank")
+def blank_budget_plan(db: Session = Depends(get_db), _=auth):
+    """Start a plan by hand: one line per spending category, all at $0."""
+    cats = budget_plans.summary(db)["categories"]
+    lines = [{"label": c["name"], "amount": 0, "map": f"cat:{c['id']}"} for c in cats]
+    return {"stages": [{"name": "My plan", "starts": None, "lines": lines, "income": 0, "source": "by hand"}],
+            "categories": cats}
 
 @router.put("/api/budget-plan")
 def save_budget_plan(body: dict, db: Session = Depends(get_db), _=auth):

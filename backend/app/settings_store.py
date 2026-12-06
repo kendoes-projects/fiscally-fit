@@ -4,7 +4,7 @@ from .access import owner
 from .models import Setting
 
 # Settings that belong to each person rather than to the whole app.
-PER_USER = {"simplefin_access_url", "last_sync_at", "last_sync_status", "last_sync_attempt_at", "ntfy_url",
+PER_USER = {"wrap_done_personal", "wrap_done_house", "simplefin_access_url", "last_sync_at", "last_sync_status", "last_sync_attempt_at", "ntfy_url",
             "ntfy_topic", "ntfy_token", "notify_enabled", "digest_hour", "large_charge", "receipt_min",
             "receipt_categories", "notify_large", "notify_receipts", "notify_digest", "notify_settle", "notify_sync",
             "last_digest", "notify_budget", "notify_wrap", "wrap_day", "wrap_hour", "loan_plan", "auto_plan", "house_share", "csv_cleanup_last", "full_review_last", "low_balance", "last_lowbal", "lowbal_checked", "notify_lowbal", "set_asides_seeded", "car", "budget_plan", "budget_moves", "wealth_prefs", "tax_contrib", "scenarios", "sts_horizon", "sts_hold", "anomaly_seen", "notify_anomaly", "anomaly_ok", "ai_privacy", "ai_privacy_amounts", "ai_privacy_words", "idle_minutes", "lock_minutes", "pin_hash", "new_device_alert",
