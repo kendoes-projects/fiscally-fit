@@ -51,7 +51,7 @@ jobs:
         shell: pwsh
         run: |
           $env:LOCALAPPDATA = "$env:RUNNER_TEMP\ffdata"
-          $p = Start-Process -FilePath "dist\Fiscally Fit\Fiscally Fit.exe" -ArgumentList "--no-browser" -PassThru
+          $p = Start-Process -FilePath "dist\Fiscally Fit\Fiscally Fit.exe" -ArgumentList "--server-only" -PassThru
           $ok = $false
           foreach ($i in 1..60) {
             Start-Sleep -Seconds 2

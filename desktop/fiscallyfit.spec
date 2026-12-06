@@ -12,7 +12,7 @@ hidden = (
     + collect_submodules("uvicorn")
     + collect_submodules("sklearn")
     + collect_submodules("statsmodels.tsa")
-    + ["tzlocal", "tzdata", "pystray._win32", "sqlalchemy.dialects.sqlite", "multipart", "python_multipart"]
+    + ["tzlocal", "tzdata", "pystray._win32", "webview", "webview.platforms.edgechromium", "webview.platforms.winforms", "clr_loader", "clr", "sqlalchemy.dialects.sqlite", "multipart", "python_multipart"]
 )
 datas = [
     (str(backend / "static"), "static"),
@@ -20,6 +20,7 @@ datas = [
     (str(backend / "alembic.ini"), "."),
     *collect_data_files("tzdata"),
     *collect_data_files("segno"),
+    *collect_data_files("webview"),
 ]
 
 a = Analysis(

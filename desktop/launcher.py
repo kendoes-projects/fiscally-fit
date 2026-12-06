@@ -3,8 +3,8 @@
 - Your data lives in a SQLite database in your user folder (%LOCALAPPDATA%\\Fiscally Fit).
 - The encryption key is created on first run and kept with Windows' own protection (DPAPI),
   so it only opens for your Windows account.
-- The app listens on 127.0.0.1 only (this computer), and opens in your browser.
-- A tray icon lets you open it, back up, open the data folder or quit.
+- The app listens on 127.0.0.1 only (this computer) and opens in its own window (Edge WebView2).
+- Closing the window keeps it running in the tray (for syncs); the tray menu can open, back up or quit.
 - A backup is made at start-up once a day (Documents\\Fiscally Fit\\Backups, last 14 kept).
 """
 from __future__ import annotations
@@ -20,7 +20,6 @@ import sqlite3
 import sys
 import threading
 import time
-import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -140,17 +139,36 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def already_running() -> str | None:
-    """If Fiscally Fit is already open, return its address (so a second double-click just opens it)."""
+def already_running() -> bool:
+    """If Fiscally Fit is already open, bring its window forward (so a second double-click doesn't start another)."""
     marker = data_dir() / "running.port"
     if not marker.exists():
-        return None
-    url = f"http://127.0.0.1:{marker.read_text().strip()}"
+        return False
     try:
-        with urllib.request.urlopen(url + "/api/health", timeout=2) as r:
-            return url if r.status == 200 else None
+        web, ctl = (int(x) for x in marker.read_text().split(","))
+        with socket.create_connection(("127.0.0.1", ctl), timeout=2) as c:
+            c.sendall(b"show")
+        return True
     except Exception:
-        return None
+        return False
+
+
+def listen_for_show(show) -> int:
+    """A tiny local listener: another launch asks this one to show its window."""
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(2)
+
+    def loop() -> None:
+        while True:
+            conn, _ = srv.accept()
+            with conn:
+                if conn.recv(16) == b"show":
+                    with contextlib.suppress(Exception):
+                        show()
+
+    threading.Thread(target=loop, name="show-listener", daemon=True).start()
+    return srv.getsockname()[1]
 
 
 # ---------- backups ----------
@@ -210,39 +228,98 @@ def serve(port: int) -> object:
     return server
 
 
-def tray(url: str, db: Path, server: object) -> None:
-    try:
+class Desktop:
+    """The app window (Edge WebView2 on Windows) plus a tray icon. Closing the window hides it to the tray,
+    so bank syncs and reminders keep running; Quit in the tray menu really quits."""
+
+    def __init__(self, url: str, db: Path, server: object) -> None:
+        self.url, self.db, self.server = url, db, server
+        self.window = None
+        self.icon = None
+        self.quitting = False
+
+    # window
+    def show(self) -> None:
+        if self.window is None:
+            webbrowser.open(self.url)
+            return
+        self.window.show()
+        self.window.restore()
+
+    def _closing(self) -> bool:
+        if self.quitting or self.icon is None:
+            return True          # really close
+        self.window.hide()       # keep running in the tray
+        return False
+
+    def quit(self) -> None:
+        self.quitting = True
+        self.server.should_exit = True  # type: ignore[attr-defined]
+        if self.icon is not None:
+            with contextlib.suppress(Exception):
+                self.icon.stop()
+        if self.window is not None:
+            with contextlib.suppress(Exception):
+                self.window.destroy()
+
+    # tray
+    def _tray_menu(self):
         import pystray
-        from PIL import Image
-    except Exception:
-        logging.info("No tray available; %s is running at %s (Ctrl+C to stop)", APP_NAME, url)
-        with contextlib.suppress(KeyboardInterrupt):
-            while True:
-                time.sleep(3600)
-        return
 
-    icon_file = bundle_dir() / "static" / "icon-192.png"
-    image = Image.open(icon_file) if icon_file.exists() else Image.new("RGB", (64, 64), (236, 72, 153))
+        def save_key(*_):
+            open_folder(export_key(backup_dir() / "Fiscally Fit key - keep safe.txt").parent)
 
-    def quit_app(icon, _item):
-        server.should_exit = True  # type: ignore[attr-defined]
-        icon.stop()
+        return pystray.Menu(
+            pystray.MenuItem("Open Fiscally Fit", lambda *_: self.show(), default=True),
+            pystray.MenuItem("Open in browser", lambda *_: webbrowser.open(self.url)),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Back up now", lambda *_: (backup(self.db), open_folder(backup_dir()))),
+            pystray.MenuItem("Open backups folder", lambda *_: open_folder(backup_dir())),
+            pystray.MenuItem("Save my encryption key…", save_key),
+            pystray.MenuItem("Open data folder", lambda *_: open_folder(data_dir())),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Quit", lambda *_: self.quit()),
+        )
 
-    def save_key(_icon, _item):
-        dest = export_key(backup_dir() / "Fiscally Fit key - keep safe.txt")
-        open_folder(dest.parent)
+    def start_tray(self) -> bool:
+        try:
+            import pystray
+            from PIL import Image
+        except Exception:
+            return False
+        icon_file = bundle_dir() / "static" / "icon-192.png"
+        image = Image.open(icon_file) if icon_file.exists() else Image.new("RGB", (64, 64), (54, 41, 183))
+        self.icon = pystray.Icon("fiscallyfit", image, APP_NAME, self._tray_menu())
+        self.icon.run_detached()
+        return True
 
-    menu = pystray.Menu(
-        pystray.MenuItem("Open Fiscally Fit", lambda *_: webbrowser.open(url), default=True),
-        pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Back up now", lambda *_: (backup(db), open_folder(backup_dir()))),
-        pystray.MenuItem("Open backups folder", lambda *_: open_folder(backup_dir())),
-        pystray.MenuItem("Save my encryption key…", save_key),
-        pystray.MenuItem("Open data folder", lambda *_: open_folder(data_dir())),
-        pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Quit", quit_app),
-    )
-    pystray.Icon("fiscallyfit", image, APP_NAME, menu).run()
+    def run(self, hidden: bool) -> None:
+        has_tray = self.start_tray()
+        try:
+            import webview
+        except Exception:
+            webview = None
+        if "--server-only" in sys.argv:  # used by the build's start-up test
+            webview = None
+        if webview is None:
+            # No window toolkit: fall back to the browser and keep running until Quit (or Ctrl+C).
+            if not hidden:
+                webbrowser.open(self.url)
+            with contextlib.suppress(KeyboardInterrupt):
+                while not self.quitting and not getattr(self.server, "should_exit", False):
+                    time.sleep(0.5)
+            return
+        webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+        self.window = webview.create_window(
+            APP_NAME, self.url, width=1360, height=900, min_size=(380, 600),
+            hidden=hidden and has_tray, background_color="#141026", text_select=True,
+        )
+        self.window.events.closing += self._closing
+        storage = data_dir() / "webview"
+        storage.mkdir(exist_ok=True)
+        # private_mode=False keeps you signed in and remembers your theme between launches
+        webview.start(private_mode=False, storage_path=str(storage), gui="edgechromium" if sys.platform == "win32" else None)
+        self.quit()
 
 
 def main() -> None:
@@ -256,20 +333,18 @@ def main() -> None:
         handlers=[logging.FileHandler(data_dir() / "fiscallyfit.log", encoding="utf-8"),
                   logging.StreamHandler()],
     )
-    running = already_running()
-    if running:
-        webbrowser.open(running)
+    if already_running():
         return
     db = configure()
     daily_backup(db)
     port = free_port()
     server = serve(port)
     url = f"http://127.0.0.1:{port}"
-    (data_dir() / "running.port").write_text(str(port))
-    if "--no-browser" not in sys.argv:
-        webbrowser.open(url)
+    app = Desktop(url, db, server)
+    ctl = listen_for_show(app.show)
+    (data_dir() / "running.port").write_text(f"{port},{ctl}")
     try:
-        tray(url, db, server)
+        app.run(hidden="--no-browser" in sys.argv or "--hidden" in sys.argv)
     finally:
         server.should_exit = True  # type: ignore[attr-defined]
         with contextlib.suppress(OSError):

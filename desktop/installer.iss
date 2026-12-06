@@ -33,7 +33,7 @@ Source: "..\dist\Fiscally Fit\*"; DestDir: "{app}"; Flags: recursesubdirs ignore
 Name: "{group}\Fiscally Fit"; Filename: "{app}\Fiscally Fit.exe"
 Name: "{group}\Uninstall Fiscally Fit"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\Fiscally Fit"; Filename: "{app}\Fiscally Fit.exe"; Tasks: desktopicon
-Name: "{userstartup}\Fiscally Fit"; Filename: "{app}\Fiscally Fit.exe"; Parameters: "--no-browser"; Tasks: startup
+Name: "{userstartup}\Fiscally Fit"; Filename: "{app}\Fiscally Fit.exe"; Parameters: "--hidden"; Tasks: startup
 
 [Run]
 Filename: "{app}\Fiscally Fit.exe"; Description: "Open Fiscally Fit now"; Flags: nowait postinstall skipifsilent
