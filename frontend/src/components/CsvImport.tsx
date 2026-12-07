@@ -1,4 +1,5 @@
 import { ChangeEvent, useMemo, useState } from 'react'
+import EraseImports from './EraseImports'
 import { api } from '../api'
 import { useApp } from '../App'
 import { money, shortDate } from '../format'
@@ -96,6 +97,7 @@ export default function CsvImport({ onClose, onDone }: { onClose: () => void; on
           <input type="file" accept=".csv,text/csv,.txt" onChange={pickFile} />
           {file ? `Change file (${file.name})` : 'Choose CSV file'}
         </label>
+        <EraseImports onErased={onDone} />
       </>}
       {busy && <div className="small muted">{busy}</div>}
       {error && <div className="error">{error}</div>}

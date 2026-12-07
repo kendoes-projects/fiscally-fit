@@ -1,4 +1,5 @@
 import logging
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -35,3 +36,28 @@ def csv_run(body: dict, db: Session = Depends(get_db), _=Depends(current_user)):
                                      bool(body.get("include_ignored")))
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+def _day(v) -> date | None:
+    try:
+        return date.fromisoformat(v) if v else None
+    except ValueError:
+        raise HTTPException(400, "Use dates like 2024-01-31")
+
+@router.get("/api/csv/history")
+def csv_history(book: str = "personal", db: Session = Depends(get_db), _=Depends(current_user)):
+    """What CSV imports have brought in, per account (to erase and import again)."""
+    from .. import erase
+    from .deps import check_book
+    check_book(book)
+    return {"accounts": erase.csv_summary(db, book)}
+
+@router.post("/api/csv/erase")
+def csv_erase(body: dict, db: Session = Depends(get_db), _=Depends(current_user)):
+    """Erase CSV-imported transactions. Without "confirm": true it only counts what would go."""
+    from .. import erase
+    from .deps import check_book
+    book = body.get("book") or "personal"
+    check_book(book)
+    return erase.erase_csv(db, book, body.get("account_id") or None, _day(body.get("start")), _day(body.get("end")),
+                           apply=body.get("confirm") is True)

@@ -254,8 +254,61 @@ function History({ accounts, onDone }: { accounts: Acct[]; onDone: () => void })
             Use a negative amount for money taken out.</span>
         </div>
       </>}
+      {open && <ErasePast onDone={onDone} />}
       {msg && <div className="small pos" style={{ marginTop: 8 }}>{msg}</div>}
       {error && <div className="error small">{error}</div>}
     </section>
+  )
+}
+
+interface PastRow { account_id: number; account: string; contributions: number; values: number; before: string | null }
+
+function ErasePast({ onDone }: { onDone: () => void }) {
+  const [rows, setRows] = useState<PastRow[] | null>(null)
+  const [show, setShow] = useState(false)
+  const [pick, setPick] = useState<number | null>(null)
+  const [before, setBefore] = useState('')
+  const [preview, setPreview] = useState<{ contributions: number; values: number } | null>(null)
+  const [msg, setMsg] = useState('')
+  const [error, setError] = useState('')
+  const load = () => api.get<{ accounts: PastRow[] }>('/api/wealth/growth/history/summary').then((r) => setRows(r.accounts)).catch((e) => setError(e.message))
+  useEffect(() => { if (show) load() }, [show])
+  const choose = (r: PastRow) => { setPick(r.account_id); setBefore(r.before ?? ''); setPreview(null); setMsg('') }
+  const run = async (confirm: boolean) => {
+    if (pick == null) return
+    setError('')
+    try {
+      const r = await api.post<{ contributions: number; values: number }>(`/api/wealth/growth/accounts/${pick}/erase`, { before: before || null, confirm })
+      if (confirm) { setMsg(`Erased ${r.values} value${r.values === 1 ? '' : 's'} and ${r.contributions} contribution${r.contributions === 1 ? '' : 's'}. Import your history again whenever you're ready.`); setPreview(null); setPick(null); load(); onDone() }
+      else setPreview(r)
+    } catch (e) { setError((e as Error).message) }
+  }
+  return (
+    <div className="erase-box">
+      <button className="btn plain small" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Start over: erase past years…'}</button>
+      {show && <div className="erase-body">
+        <div className="small muted">Removes the values and contributions you typed in or imported, so you can import a corrected file. Values from
+          before the account started syncing are erased; the synced history after that stays. This can't be undone.</div>
+        {rows && rows.length === 0 && <div className="small">There's no past history to erase.</div>}
+        {rows && rows.length > 0 && <table className="table small">
+          <thead><tr><th>Account</th><th className="num">Values</th><th className="num">Contributions</th><th></th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.account_id}><td>{r.account}{r.before && <div className="muted">before {r.before}</div>}</td>
+            <td className="num">{r.values}</td><td className="num">{r.contributions}</td>
+            <td><button className="btn plain small" onClick={() => choose(r)}>Erase…</button></td></tr>)}</tbody>
+        </table>}
+        {pick != null && <div className="form">
+          <label className="small">Erase values before<input type="date" value={before} onChange={(e) => { setBefore(e.target.value); setPreview(null) }} /></label>
+          <span className="small muted">{before ? '' : 'No date: every value recorded for this account is erased.'}</span>
+          {!preview && <button className="btn plain" onClick={() => run(false)}>Count what would go</button>}
+        </div>}
+        {preview && <div className="erase-confirm">
+          <span>This erases <b>{preview.values}</b> value{preview.values === 1 ? '' : 's'} and <b>{preview.contributions}</b> contribution{preview.contributions === 1 ? '' : 's'}.</span>
+          <span className="form" style={{ gap: 8 }}><button className="btn danger" onClick={() => run(true)}>Yes, erase</button>
+            <button className="btn plain" onClick={() => setPreview(null)}>Cancel</button></span>
+        </div>}
+        {msg && <div className="small pos">{msg}</div>}
+        {error && <div className="error small">{error}</div>}
+      </div>}
+    </div>
   )
 }

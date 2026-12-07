@@ -1004,3 +1004,9 @@ details.sub-card[open] { gap: 14px; }
 .holdings-form .stack, .mix-grid .stack { display: flex; flex-direction: column; gap: 4px; }
 .mix-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; width: 100%; }
 .mix-grid input { width: 100%; }
+
+/* Start over: erase imported history */
+.erase-box { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(127,127,127,.18); }
+.erase-body { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.erase-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .08); }

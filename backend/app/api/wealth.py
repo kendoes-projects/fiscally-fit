@@ -104,3 +104,21 @@ async def wealth_growth_import(file: UploadFile = File(...), db: Session = Depen
     if len(data) > 5 * 1024 * 1024:
         raise HTTPException(400, "That file is too big")
     return growth.import_history(db, data.decode("utf-8-sig", "ignore"))
+
+
+@router.get("/api/wealth/growth/history/summary")
+def wealth_growth_history_summary(db: Session = Depends(get_db), _=Depends(current_user)):
+    from .. import erase, growth
+    return {"accounts": erase.growth_summary(db, growth.investment_accounts(db))}
+
+@router.post("/api/wealth/growth/accounts/{aid}/erase")
+def wealth_growth_erase(aid: int, body: dict, db: Session = Depends(get_db), _=Depends(current_user)):
+    """Erase past years for one account: entered contributions, and values before `before` (or all values if
+    `before` is empty). Without "confirm": true it only counts what would go."""
+    from .. import erase
+    a = _my_account(db, aid)
+    try:
+        before = date.fromisoformat(body["before"]) if body.get("before") else None
+    except ValueError:
+        raise HTTPException(400, "Use a date like 2024-01-31")
+    return erase.erase_growth(db, a, before, apply=body.get("confirm") is True)
