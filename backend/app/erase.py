@@ -107,3 +107,70 @@ def erase_growth(db: Session, a: Account, before: date | None, apply: bool = Fal
         db.execute(sd)
         db.commit()
     return result
+
+
+# ---------------------------------------------------------------- erase my whole Personal history
+
+def _my_accounts(db: Session) -> list[Account]:
+    return list(db.scalars(select(Account).where(account_clause(Account, "personal"))))
+
+
+def personal_summary(db: Session) -> dict:
+    from .access import owner
+    accts = _my_accounts(db)
+    ids = [a.id for a in accts] or [-1]
+    owner_id = owner()
+    return {
+        "transactions": db.scalar(select(func.count(Transaction.id)).where(Transaction.account_id.in_(ids))) or 0,
+        "values": db.scalar(select(func.count(BalanceSnapshot.id)).where(BalanceSnapshot.account_id.in_(ids))) or 0,
+        "contributions": db.scalar(select(func.count(InvestmentFlow.id)).where(InvestmentFlow.account_id.in_(ids))) or 0,
+        "receipts": (db.scalar(select(func.count(Receipt.id)).where(Receipt.owner_id == owner_id)) or 0) if owner_id else 0,
+        "accounts": len(accts),
+        "unconnected_accounts": sum(1 for a in accts if a.is_manual and not a.simplefin_id),
+        "connected_accounts": sum(1 for a in accts if a.simplefin_id),
+    }
+
+
+def erase_personal(db: Session, user_id: int, remove_accounts: bool = False, receipts: bool = False,
+                   redownload: bool = True) -> dict:
+    """Erase everything on your Personal side that is history: every transaction (bank, CSV, typed), balance and
+    investment history, and (if asked) receipts and the accounts that aren't connected to a bank. Kept: your login,
+    settings, categories, rules, budgets, goals, bank connections and the shared House side.
+    With `redownload`, the next bank sync fetches recent history again from the start."""
+    from . import settings_store
+    from .models import PlaidItem
+
+    before = personal_summary(db)
+    accts = _my_accounts(db)
+    ids = [a.id for a in accts]
+    if ids:
+        tx_ids = list(db.scalars(select(Transaction.id).where(Transaction.account_id.in_(ids))))
+        for chunk in (tx_ids[i:i + 500] for i in range(0, len(tx_ids), 500)):
+            db.execute(update(Receipt).where(Receipt.transaction_id.in_(chunk)).values(transaction_id=None))
+            db.execute(update(LoanPayment).where(LoanPayment.transaction_id.in_(chunk)).values(transaction_id=None))
+            db.execute(update(Asset).where(Asset.transaction_id.in_(chunk)).values(transaction_id=None))
+            db.execute(update(Transaction).where(Transaction.duplicate_of.in_(chunk)).values(duplicate_of=None))
+            db.execute(delete(DuplicateDecision).where(or_(DuplicateDecision.tx_a.in_(chunk),
+                                                           DuplicateDecision.tx_b.in_(chunk))))
+        db.execute(delete(Transaction).where(Transaction.account_id.in_(ids)))
+        db.execute(delete(BalanceSnapshot).where(BalanceSnapshot.account_id.in_(ids)))
+        db.execute(delete(InvestmentFlow).where(InvestmentFlow.account_id.in_(ids)))
+    if receipts:
+        db.execute(delete(Receipt).where(Receipt.owner_id == user_id))
+    removed = 0
+    if remove_accounts:
+        for a in accts:
+            if a.is_manual and not a.simplefin_id:
+                try:
+                    with db.begin_nested():
+                        db.delete(a)
+                        db.flush()
+                    removed += 1
+                except IntegrityError:
+                    pass
+    if redownload:
+        for item in db.scalars(select(PlaidItem).where(PlaidItem.owner_id == user_id)):
+            item.cursor = None            # Plaid sends its history again on the next sync
+        settings_store.put(db, "last_sync_at", None)  # SimpleFIN looks back its full first-sync window again
+    db.commit()
+    return {**before, "accounts_removed": removed, "receipts_removed": before["receipts"] if receipts else 0}

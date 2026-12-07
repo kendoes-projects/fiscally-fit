@@ -13,6 +13,7 @@ import { AIStatus, CloudAISection } from './settings/CloudAISection'
 import { TwoStepSection } from './settings/TwoStepSection'
 import { AwaySection } from './settings/AwaySection'
 import { startTour } from '../components/Tour'
+import { StartFreshSection } from './settings/StartFresh'
 
 const SOURCE_URL = 'https://github.com/kendoes-projects/fiscally-fit'
 
@@ -146,6 +147,7 @@ export default function Settings() {
           ))}
         </div>
       </section>
+      <StartFreshSection />
       <section className="glass card" data-keywords="help tour onboarding version license">
         <h2>About</h2>
         <div className="small muted">Fiscally Fit {__APP_VERSION__} · free software under the GNU AGPL-3.0.{' '}

@@ -61,3 +61,22 @@ def csv_erase(body: dict, db: Session = Depends(get_db), _=Depends(current_user)
     check_book(book)
     return erase.erase_csv(db, book, body.get("account_id") or None, _day(body.get("start")), _day(body.get("end")),
                            apply=body.get("confirm") is True)
+
+
+@router.get("/api/me/history")
+def my_history(db: Session = Depends(get_db), _=Depends(current_user)):
+    """How much history your Personal side holds (for Settings → Start fresh)."""
+    from .. import erase
+    return erase.personal_summary(db)
+
+@router.post("/api/me/history/erase")
+def erase_my_history(body: dict, db: Session = Depends(get_db), user=Depends(current_user)):
+    """Erase your whole Personal history. Needs {"confirm": "ERASE"} and your password."""
+    from .. import erase
+    from ..security import verify_password
+    if body.get("confirm") != "ERASE":
+        raise HTTPException(400, 'Type ERASE to confirm')
+    if not verify_password(str(body.get("password") or ""), user.password_hash):
+        raise HTTPException(403, "That password isn't right")
+    return erase.erase_personal(db, user.id, bool(body.get("remove_accounts")), bool(body.get("receipts")),
+                                body.get("redownload", True) is not False)
