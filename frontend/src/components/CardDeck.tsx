@@ -36,6 +36,7 @@ export default function CardDeck() {
   if (!accts || accts.length === 0) return null
   return (
     <section className="deck" aria-label="Your accounts">
+      <div className="deck-heading"><h2>Your accounts</h2><Link to="/accounts">View all →</Link></div>
       <div className="deck-rail" ref={rail} onScroll={onScroll}>
         {accts.map((a, i) => {
           const end = ending(a)

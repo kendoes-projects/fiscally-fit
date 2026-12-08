@@ -75,6 +75,7 @@ export default function Dashboard() {
 
   return (
     <>
+      <div className="dashboard-heading"><h1>{book === 'personal' ? 'Financial overview' : 'House overview'}</h1><span className="muted small">Track your money, plan your next move.</span></div>
       <div className="toolbar">
         <div className="seg">
           {(['week', 'month', 'year'] as Period[]).map((p) => (
