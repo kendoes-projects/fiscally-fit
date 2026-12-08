@@ -28,6 +28,24 @@ def csv_preview(body: dict, db: Session = Depends(get_db), _=Depends(current_use
     except ValueError as e:
         raise HTTPException(400, str(e))
 
+@router.post("/api/csv/check")
+def csv_check(body: dict, db: Session = Depends(get_db), _=Depends(current_user)):
+    """Compare the file with what's already here before importing: row by row and month by month.
+    With "download": "rows" or "months" it returns that table as a CSV file."""
+    from fastapi.responses import Response
+    try:
+        report = csv_import.check(db, _csv_text(body), str(body.get("filename") or ""), body.get("columns") or None,
+                                  body.get("flip"), body.get("target") or None, body.get("accounts") or None,
+                                  bool(body.get("include_ignored")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    kind = body.get("download")
+    if kind in ("rows", "months"):
+        name = "import-check-by-row.csv" if kind == "rows" else "import-check-by-month.csv"
+        return Response(csv_import.check_csv(report, kind), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return {"summary": report["summary"], "months": report["months"]}
+
 @router.post("/api/csv/import")
 def csv_run(body: dict, db: Session = Depends(get_db), _=Depends(current_user)):
     try:

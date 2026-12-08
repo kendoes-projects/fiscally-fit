@@ -1,4 +1,4 @@
-import { ChangeEvent, useMemo, useState } from 'react'
+import { ChangeEvent, useEffect, useMemo, useState } from 'react'
 import EraseImports from './EraseImports'
 import { api } from '../api'
 import { useApp } from '../App'
@@ -186,6 +186,8 @@ export default function CsvImport({ onClose, onDone }: { onClose: () => void; on
         {ai?.ready?.categorize && <label className="check small"><input type="checkbox" checked={useAI} onChange={(e) => setUseAI(e.target.checked)} />
           Use the AI for rows with no category (up to 400)</label>}
 
+        <DoubleCheck body={{ text: file!.text, filename: file!.name, flip, target: pv.target, accounts: acctMap, include_ignored: includeIgnored }} />
+
         <div className="form">
           <button className="btn" onClick={run} disabled={pv.to_import === 0}>
             {pv.to_import === 0 ? 'Nothing new to import' : `Import ${pv.to_import.toLocaleString()} new transactions`}</button>
@@ -206,5 +208,66 @@ export default function CsvImport({ onClose, onDone }: { onClose: () => void; on
         </div>
       )}
     </section>
+  )
+}
+
+
+interface CheckMonth { into: string; month: string; file_rows: number; file_total: number; already_rows: number; already_total: number
+  matched_rows: number; add_rows: number; add_total: number; after_total: number; flag: string }
+
+/** Compare the file with what's already here, month by month per account, before importing. */
+function DoubleCheck({ body }: { body: Record<string, unknown> }) {
+  const [data, setData] = useState<{ summary: Record<string, number>; months: CheckMonth[] } | null>(null)
+  const [all, setAll] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const key = JSON.stringify([body.target, body.accounts, body.flip, body.include_ignored])
+  useEffect(() => { setData(null) }, [key])
+  const run = async () => {
+    setBusy(true); setError('')
+    try { setData(await api.post('/api/csv/check', body)) } catch (e) { setError((e as Error).message) }
+    setBusy(false)
+  }
+  const download = async (kind: 'rows' | 'months') => {
+    try {
+      const r = await fetch('/api/csv/check', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, download: kind }) })
+      if (!r.ok) throw new Error(`Couldn't make the file (${r.status})`)
+      const url = URL.createObjectURL(await r.blob())
+      const a = document.createElement('a'); a.href = url; a.download = kind === 'rows' ? 'import-check-by-row.csv' : 'import-check-by-month.csv'
+      a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000)
+    } catch (e) { setError((e as Error).message) }
+  }
+  const flagged = data?.months.filter((m) => m.flag) ?? []
+  const shown = all ? data?.months ?? [] : flagged
+  return (
+    <div className="double-check">
+      <div className="toolbar"><b>Double-check against what's already here</b>
+        <button className="btn plain small" onClick={run} disabled={busy}>{busy ? 'Comparing…' : data ? 'Compare again' : 'Compare'}</button></div>
+      <div className="small muted">Compares every row and every month with the transactions already in Fiscally Fit, before anything is imported.</div>
+      {data && <>
+        <div className="small">
+          {data.summary.new} to add · {data.summary.bank} already from your bank · {data.summary.existing} already imported
+          {data.summary.twin ? ` · ${data.summary.twin} listed twice in the file` : ''}{data.summary.ignored ? ` · ${data.summary.ignored} ignored` : ''}.{' '}
+          {flagged.length ? <b className="neg">{flagged.length} month{flagged.length === 1 ? '' : 's'} to look at.</b> : <span className="pos">No months look double-counted.</span>}
+        </div>
+        {(shown.length > 0) && <div className="table-scroll"><table className="table small">
+          <thead><tr><th>Account</th><th>Month</th><th className="num">In file</th><th className="num">Already here</th><th className="num">To add</th><th className="num">After import</th><th>Check</th></tr></thead>
+          <tbody>{shown.map((m) => <tr key={m.into + m.month} className={m.flag ? 'flagged' : ''}>
+            <td>{m.into}</td><td>{m.month}</td>
+            <td className="num">{m.file_rows} · {money(m.file_total)}</td>
+            <td className="num">{m.already_rows} · {money(m.already_total)}</td>
+            <td className="num">{m.add_rows} · {money(m.add_total)}</td>
+            <td className="num">{money(m.after_total)}</td>
+            <td>{m.flag || 'OK'}</td></tr>)}</tbody>
+        </table></div>}
+        <div className="form">
+          <label className="check small"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show every month ({data.months.length})</label>
+          <button className="btn plain small" onClick={() => download('rows')}>Download row-by-row check</button>
+          <button className="btn plain small" onClick={() => download('months')}>Download month-by-month check</button>
+        </div>
+      </>}
+      {error && <div className="error small">{error}</div>}
+    </div>
   )
 }

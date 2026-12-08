@@ -1017,3 +1017,7 @@ details.sub-card[open] { gap: 14px; }
 .fresh-list { margin: 4px 0; padding-left: 18px; display: grid; gap: 4px; }
 .btn.danger-solid { background: #dc2626; color: #fff; border-color: transparent; }
 .btn.danger-solid:disabled { opacity: .45; }
+
+/* CSV import: double-check against what's already here */
+.double-check { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid rgba(127,127,127,.22); margin: 8px 0; }
+.double-check tr.flagged td { background: rgba(239, 68, 68, .07); }

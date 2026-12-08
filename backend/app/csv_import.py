@@ -564,3 +564,95 @@ def run_import(db: Session, text: str, cols: dict | None, flip: bool | None, tar
             "skipped": p["skipped"], "from_file": from_file, "rule": counts.get("rule", 0), "history": counts.get("history", 0),
             "ai": counts.get("ai", 0), "uncategorized": sum(1 for t in added if t.category_id is None),
             "accounts": sorted({a.label for a in ref_acct.values()}), "transfers": counts.get("transfers", 0)}
+
+
+# ---------------------------------------------------------------- double-check before importing
+
+def check(db: Session, text: str, filename: str = "", cols: dict | None = None, flip: bool | None = None,
+          target: str | None = None, acct_map: dict | None = None, include_ignored: bool = False) -> dict:
+    """Compare the file with what's already in Fiscally Fit, before anything is imported.
+
+    Row by row: whether each row would be added, or is already here (from the bank or an earlier import), and what it
+    matched. Month by month, per account: what the file has, what Fiscally Fit already has, and what the month would
+    hold after the import, with a flag where the totals suggest something would be counted twice or is missing."""
+    p = read(text, cols, flip)
+    rows = p["rows"]
+    if not rows:
+        return {"rows": [], "months": [], "summary": {}}
+    opts = _account_options(rows, _accounts(db))
+    twins = find_twins(rows)
+    amap = {o["name"]: o["map"] for o in opts}
+    for copy, orig in twins.items():
+        amap[copy] = amap.get(orig, amap.get(copy))
+    amap.update(acct_map or {})
+    default_target = target or "new:Imported account"
+    planned = plan_rows(db, rows, default_target, amap, include_ignored)
+    names = {a.id: a.name for a in _accounts(db)}
+
+    def dest_name(d: str) -> str:
+        return names.get(int(d[5:]), d) if d.startswith("acct:") else f"{d[4:]} (new account)"
+
+    out_rows = [{"status": x["status"], "date": x["row"]["date"].isoformat(), "file_account": x["row"]["account"],
+                 "into": dest_name(x["dest"]), "payee": x["row"]["payee"], "amount": float(x["row"]["amount"]),
+                 "category": x["row"]["category"], "matched": x["why"]} for x in planned]
+
+    # month by month per destination account
+    m: dict[tuple, dict] = {}
+    for x in planned:
+        key = (x["dest"], x["row"]["date"].strftime("%Y-%m"))
+        e = m.setdefault(key, {"file_rows": 0, "file_total": 0.0, "add_rows": 0, "add_total": 0.0, "matched_rows": 0})
+        a = float(x["row"]["amount"])
+        e["file_rows"] += 1
+        e["file_total"] += a
+        if x["status"] == "new":
+            e["add_rows"] += 1
+            e["add_total"] += a
+        elif x["status"] in ("bank", "existing"):
+            e["matched_rows"] += 1
+    acct_ids = {int(d[5:]) for d, _ in m if d.startswith("acct:")}
+    have: dict[tuple, list] = defaultdict(lambda: [0, 0.0])
+    if acct_ids:
+        first, last = min(r["date"] for r in rows), max(r["date"] for r in rows)
+        for t in db.scalars(select(Transaction).where(Transaction.account_id.in_(acct_ids), Transaction.posted >= first.replace(day=1),
+                                                      Transaction.posted <= last, Transaction.duplicate_of.is_(None),
+                                                      Transaction.parent_id.is_(None))):
+            h = have[(f"acct:{t.account_id}", t.posted.strftime("%Y-%m"))]
+            h[0] += 1
+            h[1] += float(t.amount)
+    months = []
+    for (d, month), e in sorted(m.items(), key=lambda kv: (dest_name(kv[0][0]), kv[0][1])):
+        n_have, t_have = have.get((d, month), (0, 0.0))
+        after = t_have + e["add_total"]
+        flag = ""
+        if n_have and e["add_rows"] and abs(t_have - e["file_total"]) < 0.01:
+            flag = "Already matches the file's total here: adding these rows would count them twice"
+        elif n_have and e["add_rows"] and e["matched_rows"] == 0:
+            flag = "This account already has this month, but nothing in the file matched it: check the account choice"
+        months.append({"into": dest_name(d), "month": month, "file_rows": e["file_rows"], "file_total": round(e["file_total"], 2),
+                       "already_rows": n_have, "already_total": round(t_have, 2), "matched_rows": e["matched_rows"],
+                       "add_rows": e["add_rows"], "add_total": round(e["add_total"], 2), "after_total": round(after, 2),
+                       "flag": flag})
+    status = Counter(x["status"] for x in planned)
+    return {"rows": out_rows, "months": months,
+            "summary": {"rows": len(planned), "new": status.get("new", 0), "bank": status.get("bank", 0),
+                        "existing": status.get("existing", 0), "twin": status.get("twin", 0),
+                        "ignored": status.get("ignored", 0), "flagged_months": sum(1 for x in months if x["flag"])}}
+
+
+def check_csv(report: dict, kind: str) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    if kind == "months":
+        w.writerow(["Account", "Month", "Rows in file", "File total", "Already in Fiscally Fit (rows)", "Already total",
+                    "Rows matched", "Rows to add", "Amount to add", "Month total after import", "Check"])
+        for x in report["months"]:
+            w.writerow([x["into"], x["month"], x["file_rows"], f"{x['file_total']:.2f}", x["already_rows"], f"{x['already_total']:.2f}",
+                        x["matched_rows"], x["add_rows"], f"{x['add_total']:.2f}", f"{x['after_total']:.2f}", x["flag"]])
+    else:
+        label = {"new": "Will be added", "bank": "Skipped: already from your bank", "existing": "Skipped: already imported",
+                 "twin": "Skipped: same row listed twice in the file", "ignored": "Skipped: ignored in the source app"}
+        w.writerow(["Result", "Date", "Account in file", "Goes into", "Payee", "Amount", "Category", "Matched"])
+        for x in report["rows"]:
+            w.writerow([label.get(x["status"], x["status"]), x["date"], x["file_account"], x["into"], x["payee"],
+                        f"{x['amount']:.2f}", x["category"], x["matched"]])
+    return buf.getvalue()
