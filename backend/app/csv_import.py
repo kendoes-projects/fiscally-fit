@@ -277,9 +277,9 @@ def map_category(name: str, cats: list[Category]) -> str:
         return f"cat:{by[n].id}"
     for key in (n, n.split(":")[-1].strip(), n.split(">")[-1].strip()):
         syn = SYNONYMS.get(key)
-        for name in (syn if isinstance(syn, tuple) else (syn,)):
-            if name and name in by:
-                return f"cat:{by[name].id}"
+        for alias in (syn if isinstance(syn, tuple) else (syn,)):
+            if alias and alias in by:
+                return f"cat:{by[alias].id}"
     best, score = None, 0.0
     for cn, c in by.items():
         sc = SequenceMatcher(None, cn, n).ratio()
