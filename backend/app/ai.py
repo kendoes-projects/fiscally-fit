@@ -406,7 +406,7 @@ def classify_transactions(db: Session, book: str, txs: list, client=None, timeou
 
 
 DEEP_BATCH = 40
-DEEP_MAX = 160
+DEEP_MAX = 160          # per request; the page asks for the next round until everything is sorted
 
 
 def _norm_payee(t) -> str:
@@ -421,7 +421,7 @@ def _trusted(t) -> bool:
     return bool(t.category_manual or t.cat_source in (None, "manual", "rule", "history", "import") or (t.cat_source == "ai" and t.reviewed))
 
 
-def deep_sort_targets(db: Session, book: str, scope: str = "uncategorized") -> list:
+def _deep_sort_query(book: str, scope: str):
     """What the bigger model should look at: transactions with no category, and (scope="unsure") also the
     ones the quick sort guessed without much confidence that nobody has checked yet."""
     q = select(Transaction).join(Account).where(account_clause(Account, book), Transaction.duplicate_of.is_(None))
@@ -431,10 +431,22 @@ def deep_sort_targets(db: Session, book: str, scope: str = "uncategorized") -> l
                      ((Transaction.cat_confidence.is_(None)) | (Transaction.cat_confidence < 0.8))))
     else:
         q = q.where(Transaction.category_id.is_(None))
-    return list(db.scalars(q.order_by(Transaction.posted.desc()).limit(DEEP_MAX)))
+    return q
 
 
-def deep_sort(db: Session, book: str, scope: str = "uncategorized", ids: list[int] | None = None) -> dict:
+def deep_sort_targets(db: Session, book: str, scope: str = "uncategorized", offset: int = 0) -> list:
+    """One round of what the bigger model should look at, newest first (`offset` = rounds already looked at)."""
+    q = _deep_sort_query(book, scope).order_by(Transaction.posted.desc(), Transaction.id.desc())
+    return list(db.scalars(q.offset(max(offset, 0)).limit(DEEP_MAX)))
+
+
+def deep_sort_count(db: Session, book: str, scope: str = "uncategorized") -> int:
+    from sqlalchemy import func
+    return db.scalar(select(func.count()).select_from(_deep_sort_query(book, scope).subquery())) or 0
+
+
+def deep_sort(db: Session, book: str, scope: str = "uncategorized", ids: list[int] | None = None,
+              offset: int = 0) -> dict:
     """Have the bigger hosted model sort transactions using everything you've taught the app: how you've sorted
     each place before, typical amounts, which account, and how you use each category. Returns suggestions only."""
     import statistics
@@ -443,7 +455,7 @@ def deep_sort(db: Session, book: str, scope: str = "uncategorized", ids: list[in
 
     if not cloud_settings(db)["ready"]:
         raise AIError("Set up a bigger model in Settings → AI first.")
-    targets = deep_sort_targets(db, book, scope) if not ids else list(db.scalars(
+    targets = deep_sort_targets(db, book, scope, offset) if not ids else list(db.scalars(
         select(Transaction).join(Account).where(account_clause(Account, book), Transaction.id.in_(ids))))
     if not targets:
         return {"suggestions": [], "looked_at": 0, "model": cloud_settings(db)["model"]}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useApp } from '../App'
 import { money, shortDate } from '../format'
@@ -9,7 +9,7 @@ interface Suggestion {
   current: string | null; category_id: number; category: string; color: string; confidence: number; reason: string
 }
 interface Result { suggestions: Suggestion[]; looked_at: number; model: string; history_used: number }
-interface Counts { uncategorized: number; unsure: number; ready: boolean; model: string }
+interface Counts { uncategorized: number; unsure: number; ready: boolean; model: string; per_round?: number }
 
 /** Runs the bigger hosted model once, on request, over transactions that need a category, using your sorting history.
  *  Nothing changes until you apply the picks. */
@@ -35,6 +35,8 @@ export default function SmartSort({ onApplied, onClose }: { onApplied: () => voi
   const [pick, setPick] = useState<Record<number, { on: boolean; category_id: number }>>({})
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
+  const [progress, setProgress] = useState(0)
+  const stop = useRef(false)
   const { categories } = useApp()
 
   const loadCounts = () => { api.get<Counts>('/api/ai/deep-sort/count', { book }).then(setCounts).catch(() => setCounts(null)) }
@@ -42,19 +44,34 @@ export default function SmartSort({ onApplied, onClose }: { onApplied: () => voi
   if (!ai?.cloud?.ready || !counts) return null
   const n = scope === 'unsure' ? counts.unsure : counts.uncategorized
 
+  // Sorts everything, a round at a time (the server takes up to per_round per request), until done or stopped.
   const run = async () => {
-    setBusy(true); setError(''); setRes(null); setDone('')
+    setBusy(true); setError(''); setRes(null); setDone(''); setProgress(0); stop.current = false
+    const step = counts.per_round ?? 160
+    const all: Suggestion[] = []
+    let looked = 0, history = 0
     try {
-      const r = await api.post<Result>('/api/ai/deep-sort', { book, scope })
-      setRes(r)
-      setPick(Object.fromEntries(r.suggestions.map((x) => [x.transaction_id, { on: x.confidence >= 0.7, category_id: x.category_id }])))
-    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+      for (let offset = 0; offset < n && !stop.current; offset += step) {
+        const r = await api.post<Result>('/api/ai/deep-sort', { book, scope, offset })
+        all.push(...r.suggestions); looked += r.looked_at; history = r.history_used
+        setProgress(Math.min(offset + step, n))
+        if (r.looked_at < step) break
+      }
+    } catch (e) {
+      setError(`${(e as Error).message}${all.length ? ` (the ${all.length} suggestions made before that are below)` : ''}`)
+    }
+    if (all.length || looked) {
+      setRes({ suggestions: all, looked_at: looked, model: counts.model, history_used: history })
+      setPick(Object.fromEntries(all.map((x) => [x.transaction_id, { on: x.confidence >= 0.7, category_id: x.category_id }])))
+    }
+    setBusy(false)
   }
   const chosen = Object.entries(pick).filter(([, p]) => p.on)
   const apply = async () => {
     setBusy(true)
     try {
-      for (const [id, p] of chosen) await api.patch(`/api/transactions/${id}`, { category_id: p.category_id })
+      for (let i = 0; i < chosen.length; i += 8)  // a few at a time, so hundreds don't take forever
+        await Promise.all(chosen.slice(i, i + 8).map(([id, p]) => api.patch(`/api/transactions/${id}`, { category_id: p.category_id })))
       setDone(`Sorted ${chosen.length} transaction${chosen.length === 1 ? '' : 's'}.`)
       setRes(null); loadCounts(); onApplied()
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
@@ -75,8 +92,10 @@ export default function SmartSort({ onApplied, onClose }: { onApplied: () => voi
           <button type="button" className={scope === 'uncategorized' ? 'on' : ''} onClick={() => setScope('uncategorized')}>Needs a category ({counts.uncategorized})</button>
           <button type="button" className={scope === 'unsure' ? 'on' : ''} onClick={() => setScope('unsure')}>Also re-check quick-sort guesses ({counts.unsure})</button>
         </div>
-        <div className="form"><button className="btn" onClick={run} disabled={busy || n === 0}>{busy ? `Sorting ${n}…` : `Sort ${n} now`}</button>
-          {busy && <span className="small muted">This can take a minute for a big batch.</span>}</div>
+        <div className="form"><button className="btn" onClick={run} disabled={busy || n === 0}>{busy ? `Sorting ${progress || Math.min(n, counts.per_round ?? 160)} of ${n}…` : `Sort all ${n} now`}</button>
+          {busy && <><button className="btn plain" onClick={() => { stop.current = true }}>Stop and review</button>
+            <span className="small muted">Works in rounds of {counts.per_round ?? 160}; each takes a minute or two.</span></>}
+          {!busy && n > (counts.per_round ?? 160) && <span className="small muted">Done in {Math.ceil(n / (counts.per_round ?? 160))} rounds of {counts.per_round ?? 160}. Each round is a separate request to your API provider.</span>}</div>
       </>}
       {error && <div className="error">{error}</div>}
       {done && <div className="good small">{done}</div>}

@@ -55,8 +55,8 @@ def ai_suggest(book: str, use: str | None = None, db: Session = Depends(get_db),
 @router.get("/api/ai/deep-sort/count")
 def ai_deep_sort_count(book: str, db: Session = Depends(get_db), _=Depends(current_user)):
     check_book(book)
-    return {"uncategorized": len(ai.deep_sort_targets(db, book, "uncategorized")),
-            "unsure": len(ai.deep_sort_targets(db, book, "unsure")),
+    return {"uncategorized": ai.deep_sort_count(db, book, "uncategorized"),
+            "unsure": ai.deep_sort_count(db, book, "unsure"), "per_round": ai.DEEP_MAX,
             "ready": ai.cloud_settings(db)["ready"], "model": ai.cloud_settings(db)["model"]}
 
 @router.post("/api/ai/deep-sort")
@@ -65,7 +65,8 @@ def ai_deep_sort(body: dict, db: Session = Depends(get_db), _=Depends(current_us
     check_book(book)
     scope = "unsure" if body.get("scope") == "unsure" else "uncategorized"
     ids = [int(i) for i in body.get("ids") or []][:200] or None
-    return ai_call(lambda: ai.deep_sort(db, book, scope, ids))
+    offset = max(int(body.get("offset") or 0), 0)
+    return ai_call(lambda: ai.deep_sort(db, book, scope, ids, offset))
 
 # bring in history from a CSV (bank export, Rocket Money, Mint, Monarch, Copilot…), skipping anything already here
 @router.post("/api/ai/ask")
