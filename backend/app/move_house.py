@@ -266,3 +266,95 @@ def find(db: Session, start=None, end=None, use_ai: bool = True) -> dict:
 
 def money_s(x: float) -> str:
     return f"{'+' if x > 0 else '-'}${abs(x):,.2f}"
+
+
+# ---------- the other way: House transactions that were really one person's own ----------
+PERSONAL_MOVED_ACCOUNT = "Paid from House accounts"
+FROM_HOUSE = "moved_house"  # source of a Personal copy made from a House transaction
+BACK = {v: k for k, v in SAME.items()}  # House category name -> Personal one, when the names differ
+
+
+def personal_options(db: Session) -> dict:
+    access.require_house()
+    accts = list(db.scalars(select(Account).where(account_clause(Account, "personal"), Account.hidden.is_not(True)).order_by(Account.name)))
+    cats = list(db.scalars(select(Category).where(category_clause(Category, "personal")).order_by(Category.name)))
+    return {"accounts": [{"id": a.id, "name": a.label} for a in accts], "default_account": PERSONAL_MOVED_ACCOUNT,
+            "categories": [{"id": c.id, "name": c.name, "kind": c.kind} for c in cats]}
+
+
+def _personal_account(db: Session, ref: str) -> Account:
+    if ref.startswith("acct:"):
+        a = db.get(Account, int(ref[5:]))
+        if a is None or a.book != "personal" or not access.can_see_account(a):
+            raise HTTPException(400, "Pick one of your Personal accounts")
+        return a
+    name = (ref[4:] if ref.startswith("new:") else ref).strip()[:120] or PERSONAL_MOVED_ACCOUNT
+    for a in db.scalars(select(Account).where(account_clause(Account, "personal"))):
+        if a.name.lower() == name.lower():
+            return a
+    a = Account(name=name, book="personal", owner_id=access.owner(), type="other", is_manual=True, balance=Decimal("0"),
+                institution="Moved from House")
+    db.add(a)
+    db.flush()
+    return a
+
+
+def move_to_personal(db: Session, ids: list[int], account: str, category_id: int | None = None) -> dict:
+    """Move House transactions to your Personal side. A House copy that came from Personal goes back to the
+    original; anything else gets a Personal copy, and the House original is hidden (kept, so a sync matches it)."""
+    from .autocat import auto_categorize
+
+    access.require_house()
+    dest = _personal_account(db, account or f"new:{PERSONAL_MOVED_ACCOUNT}")
+    my_cats = {c.id: c for c in db.scalars(select(Category).where(category_clause(Category, "personal")))}
+    by_name = {c.name.lower(): c for c in my_cats.values()}
+    if category_id is not None and category_id not in my_cats:
+        raise HTTPException(400, "Pick a Personal category")
+    moved, restored, skipped, copies, back = 0, 0, 0, [], []
+    for tid in ids[:5000]:
+        t = db.get(Transaction, tid)
+        if t is None or not access.can_see_account(t.account) or t.account.book != "house" or t.duplicate_of or t.moved_to:
+            skipped += 1
+            continue
+        if t.source == "moved":  # it came from someone's Personal side: put the original back instead of copying
+            back.append(tid)
+            continue
+        cat = my_cats.get(category_id) if category_id else (
+            by_name.get(t.category.name.lower()) or by_name.get(BACK.get(t.category.name.lower(), "")) if t.category else None)
+        c = Transaction(account_id=dest.id, posted=t.posted, amount=t.amount, description=t.description, payee=t.payee,
+                        notes=t.notes, pending=t.pending, source=FROM_HOUSE, split="shared",
+                        category_id=cat.id if cat else None, category_manual=bool(cat), cat_source="manual" if cat else None,
+                        reviewed=True)
+        c.account = dest
+        db.add(c)
+        db.flush()
+        t.moved_to = c.id
+        t.duplicate_of = c.id  # leaves the House original out of every House total, split and settle-up
+        copies.append(c)
+        moved += 1
+    if back:
+        restored = move_back(db, back)["moved_back"]
+        skipped += len(back) - restored
+    todo = [c for c in copies if c.category_id is None]
+    if todo:
+        auto_categorize(db, todo, use_ai=False)
+    db.commit()
+    return {"moved": moved + restored, "restored": restored, "skipped": skipped, "account": dest.label,
+            "uncategorized": sum(1 for c in copies if db.get(Transaction, c.id).category_id is None)}
+
+
+def move_back_to_house(db: Session, ids: list[int]) -> dict:
+    """Undo: delete the Personal copies and show the House originals again."""
+    access.require_house()
+    back = 0
+    for tid in ids[:5000]:
+        c = db.get(Transaction, tid)
+        if c is None or not access.can_see_account(c.account) or c.source != FROM_HOUSE:
+            continue
+        orig = db.scalar(select(Transaction).where(Transaction.moved_to == c.id))
+        if orig is not None:
+            orig.moved_to, orig.duplicate_of = None, None
+        db.delete(c)
+        back += 1
+    db.commit()
+    return {"moved_back": back}

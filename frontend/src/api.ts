@@ -59,7 +59,7 @@ export interface Tx {
   description: string; payee: string; category_id: number | null; category: string | null
   category_color: string | null; category_kind: string | null; category_manual: boolean; pending: boolean
   notes: string | null; split: string; split_a_pct: number | null; contributor: string | null; source: string
-  receipt_wanted: boolean; moved?: boolean; has_parts?: boolean; parent_id?: number | null; asset_id?: number | null
+  receipt_wanted: boolean; moved?: boolean; moved_from_house?: boolean; has_parts?: boolean; parent_id?: number | null; asset_id?: number | null
   same_payee?: number
 }
 export interface Rule {

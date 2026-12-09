@@ -67,6 +67,22 @@ def move_house_find(body: dict, db: Session = Depends(get_db), _=Depends(current
 def move_house_undo(body: dict, db: Session = Depends(get_db), _=Depends(current_user)):
     return move_house.move_back(db, [int(i) for i in body.get("ids") or []])
 
+@router.get("/api/move-to-personal")
+def move_personal_options(db: Session = Depends(get_db), _=Depends(current_user)):
+    return move_house.personal_options(db)
+
+@router.post("/api/move-to-personal")
+def move_personal_run(body: dict, db: Session = Depends(get_db), _=Depends(current_user)):
+    ids = [int(i) for i in body.get("ids") or []]
+    if not ids:
+        raise HTTPException(400, "Pick some transactions")
+    cid = body.get("category_id")
+    return move_house.move_to_personal(db, ids, str(body.get("account") or ""), int(cid) if cid not in (None, "") else None)
+
+@router.post("/api/move-to-personal/undo")
+def move_personal_undo(body: dict, db: Session = Depends(get_db), _=Depends(current_user)):
+    return move_house.move_back_to_house(db, [int(i) for i in body.get("ids") or []])
+
 @router.get("/api/transactions/by-category")
 def transactions_by_category(book: str, start: str | None = None, end: str | None = None, q: str | None = None,
                              db: Session = Depends(get_db), _=Depends(current_user)):

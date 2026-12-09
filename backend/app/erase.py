@@ -53,6 +53,7 @@ def erase_csv(db: Session, book: str, account_id: int | None = None, start: date
     db.execute(update(LoanPayment).where(LoanPayment.transaction_id.in_(every)).values(transaction_id=None))
     db.execute(update(Asset).where(Asset.transaction_id.in_(every)).values(transaction_id=None))
     db.execute(update(Transaction).where(Transaction.duplicate_of.in_(every)).values(duplicate_of=None))
+    db.execute(update(Transaction).where(Transaction.moved_to.in_(every)).values(moved_to=None))
     db.execute(delete(DuplicateDecision).where(or_(DuplicateDecision.tx_a.in_(every), DuplicateDecision.tx_b.in_(every))))
     db.execute(delete(Transaction).where(Transaction.id.in_(every)))
     # accounts the import created that are now empty (never ones with a bank connection)
@@ -150,6 +151,7 @@ def erase_personal(db: Session, user_id: int, remove_accounts: bool = False, rec
             db.execute(update(LoanPayment).where(LoanPayment.transaction_id.in_(chunk)).values(transaction_id=None))
             db.execute(update(Asset).where(Asset.transaction_id.in_(chunk)).values(transaction_id=None))
             db.execute(update(Transaction).where(Transaction.duplicate_of.in_(chunk)).values(duplicate_of=None))
+            db.execute(update(Transaction).where(Transaction.moved_to.in_(chunk)).values(moved_to=None))
             db.execute(delete(DuplicateDecision).where(or_(DuplicateDecision.tx_a.in_(chunk),
                                                            DuplicateDecision.tx_b.in_(chunk))))
         db.execute(delete(Transaction).where(Transaction.account_id.in_(ids)))

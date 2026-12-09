@@ -40,7 +40,7 @@ def tx_json(t: Transaction) -> dict:
             "category_manual": t.category_manual, "pending": t.pending, "notes": t.notes, "split": t.split,
             "split_a_pct": float(t.split_a_pct) if t.split_a_pct is not None else None,
             "contributor": t.contributor, "source": t.source, "receipt_wanted": bool(t.receipt_wanted),
-            "moved": t.source == "moved", "has_parts": bool(t.has_parts), "parent_id": t.parent_id, "asset_id": t.asset_id}
+            "moved": t.source == "moved", "moved_from_house": t.source == "moved_house", "has_parts": bool(t.has_parts), "parent_id": t.parent_id, "asset_id": t.asset_id}
 
 
 def rule_json(r: Rule, db: Session) -> dict:

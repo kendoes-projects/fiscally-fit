@@ -7,6 +7,7 @@ import SmartSort, { SmartSortButton } from '../components/SmartSort'
 import CsvImport from '../components/CsvImport'
 import ByCategory from '../components/ByCategory'
 import MoveToHouse, { MoveResult } from '../components/MoveToHouse'
+import MoveToPersonal from '../components/MoveToPersonal'
 import SplitEditor from '../components/SplitEditor'
 import { pairTransfers } from '../pairs'
 import HouseFinder from '../components/HouseFinder'
@@ -145,6 +146,10 @@ export default function Transactions() {
     try { await api.post('/api/move-to-house/undo', { ids: [t.id] }); setNote(`Moved ${t.payee} back to Personal.`); load() }
     catch (e) { setError((e as Error).message) }
   }
+  const moveBackToHouse = async (t: Tx) => {
+    try { await api.post('/api/move-to-personal/undo', { ids: [t.id] }); setNote(`Moved ${t.payee} back to House.`); load() }
+    catch (e) { setError((e as Error).message) }
+  }
 
   return (
     <>
@@ -180,9 +185,9 @@ export default function Transactions() {
               <button className="btn plain" onClick={suggest} disabled={suggesting}>{suggesting ? 'Thinking…' : 'Suggest categories'}</button>
             )}
             <SmartSortButton onOpen={() => setSmart(true)} />
-            {view === 'list' && book === 'personal' && me?.house_access && (
+            {view === 'list' && me?.house_access && (
               <button className={'btn ' + (picking ? '' : 'plain')} onClick={() => { setPicking(!picking); setPicked(new Set()) }}>
-                {picking ? 'Done moving' : 'Move to House'}</button>)}
+                {picking ? 'Done moving' : book === 'house' ? 'Move to Personal' : 'Move to House'}</button>)}
             <button className="btn plain" onClick={() => setImporting(!importing)}>{importing ? 'Close import' : 'Import CSV'}</button>
             <button className={'btn ' + (adding ? 'plain' : 'dashed')} onClick={() => setAdding(!adding)}>{adding ? 'Close' : '+ Add'}</button>
           </PhoneMenu>
@@ -190,7 +195,18 @@ export default function Transactions() {
       </div>
       {smart && <SmartSort onClose={() => setSmart(false)} onApplied={load} />}
       {importing && <CsvImport onClose={() => setImporting(false)} onDone={load} />}
-      {picking && view === 'list' && <>
+      {picking && view === 'list' && book === 'house' && <>
+        <div className="small muted">Tick the House transactions that were really just yours (say, something you bought for yourself on the
+          joint card), or narrow it down with the dates below and select them all. They move to your Personal side and drop out of House
+          totals and settle-up. A bank sync won't bring them back, and each one can be moved back.</div>
+        <div className="form move-dates">
+          <label className="small">From <input type="date" value={start || ''} onChange={(e) => setParam('start', e.target.value)} /></label>
+          <label className="small">To <input type="date" value={end || ''} onChange={(e) => setParam('end', e.target.value)} /></label>
+        </div>
+        <MoveToPersonal ids={[...picked]} total={data?.total ?? 0} onSelectAll={selectAll} selectingAll={selectingAll}
+          onClear={() => setPicked(new Set())} onDone={(m) => { setNote(m); setPicked(new Set()); setPicking(false); load() }} />
+      </>}
+      {picking && view === 'list' && book === 'personal' && <>
         <div className="small muted">Tick the transactions that were really House costs, or narrow it down with the account and dates below and
           select them all. They move to the House side with the split you pick and drop out of your Personal totals. A bank sync won't bring them back.</div>
         <div className="form move-dates">
@@ -273,6 +289,7 @@ export default function Transactions() {
             </div>
             <div className="ctl">
               {t.moved && book === 'house' && <button className="btn plain small" onClick={() => moveBack(t)} title="Put this back on your Personal side">Move back</button>}
+              {t.moved_from_house && book === 'personal' && <button className="btn plain small" onClick={() => moveBackToHouse(t)} title="Put this back on the House side">Move back</button>}
               {!t.category_id && suggestions[t.id] && (
                 <button className="suggest" title="Suggested by local AI"
                   onClick={() => { pickCategory(t, String(suggestions[t.id].category_id)); setSuggestions(({ [t.id]: _, ...rest }) => rest) }}>
