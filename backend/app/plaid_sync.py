@@ -25,7 +25,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import security, settings_store
@@ -322,6 +322,8 @@ def _apply(db: Session, by_id: dict, added: list, modified: list, removed: list,
             for f in ("category_id", "category_manual", "cat_source", "cat_confidence", "notes", "split", "split_a_pct",
                       "contributor", "reviewed", "moved_to", "asset_id"):
                 setattr(tx, f, getattr(old, f))
+            if old.moved_to:  # moved to House while pending: stay hidden here, or it counts on both sides
+                tx.duplicate_of = old.duplicate_of
         db.add(tx)
         new_txs.append(tx)
         counts["new"] += 1
@@ -400,7 +402,8 @@ def switch_to_plaid(db: Session, plaid_acct: Account, sf_acct: Account) -> dict:
     plaid_rows = list(db.scalars(select(Transaction).where(Transaction.account_id == plaid_acct.id)))
     taken: set[int] = set()
     merged = moved = 0
-    for t in db.scalars(select(Transaction).where(Transaction.account_id == sf_acct.id, Transaction.duplicate_of.is_(None))):
+    for t in db.scalars(select(Transaction).where(Transaction.account_id == sf_acct.id,
+                                                    or_(Transaction.duplicate_of.is_(None), Transaction.moved_to.is_not(None)))):
         twin = next((p for p in plaid_rows if p.id not in taken and p.amount == t.amount and abs((p.posted - t.posted).days) <= 4), None)
         if twin is not None:
             taken.add(twin.id)

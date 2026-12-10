@@ -20,7 +20,9 @@ from .models import BANK_SOURCES, Account, Asset, BalanceSnapshot, DuplicateDeci
 
 
 def _csv_query(db: Session, book: str, account_id: int | None, start: date | None, end: date | None):
-    q = select(Transaction.id).join(Account).where(account_clause(Account, book), Transaction.source == "csv")
+    # moved charges stay (hidden): their copy lives on the other side, and a re-import must match them, not re-add them
+    q = select(Transaction.id).join(Account).where(account_clause(Account, book), Transaction.source == "csv",
+                                                   Transaction.moved_to.is_(None))
     if account_id:
         q = q.where(Transaction.account_id == account_id)
     if start:
@@ -34,7 +36,7 @@ def csv_summary(db: Session, book: str) -> list[dict]:
     rows = db.execute(select(Account.id, Account.name, func.count(Transaction.id), func.min(Transaction.posted),
                              func.max(Transaction.posted))
                       .join(Transaction, Transaction.account_id == Account.id)
-                      .where(account_clause(Account, book), Transaction.source == "csv")
+                      .where(account_clause(Account, book), Transaction.source == "csv", Transaction.moved_to.is_(None))
                       .group_by(Account.id, Account.name).order_by(Account.name)).all()
     return [{"account_id": r[0], "account": r[1], "count": r[2], "first": r[3].isoformat(), "last": r[4].isoformat()}
             for r in rows]
@@ -122,7 +124,8 @@ def personal_summary(db: Session) -> dict:
     ids = [a.id for a in accts] or [-1]
     owner_id = owner()
     return {
-        "transactions": db.scalar(select(func.count(Transaction.id)).where(Transaction.account_id.in_(ids))) or 0,
+        "transactions": db.scalar(select(func.count(Transaction.id)).where(Transaction.account_id.in_(ids),
+                                                                            Transaction.moved_to.is_(None))) or 0,
         "values": db.scalar(select(func.count(BalanceSnapshot.id)).where(BalanceSnapshot.account_id.in_(ids))) or 0,
         "contributions": db.scalar(select(func.count(InvestmentFlow.id)).where(InvestmentFlow.account_id.in_(ids))) or 0,
         "receipts": (db.scalar(select(func.count(Receipt.id)).where(Receipt.owner_id == owner_id)) or 0) if owner_id else 0,
@@ -134,7 +137,8 @@ def personal_summary(db: Session) -> dict:
 
 def erase_personal(db: Session, user_id: int, remove_accounts: bool = False, receipts: bool = False,
                    redownload: bool = True) -> dict:
-    """Erase everything on your Personal side that is history: every transaction (bank, CSV, typed), balance and
+    """Erase everything on your Personal side that is history: every transaction (bank, CSV, typed) except ones moved
+    to House (kept hidden so they can't come back and count twice), balance and
     investment history, and (if asked) receipts and the accounts that aren't connected to a bank. Kept: your login,
     settings, categories, rules, budgets, goals, bank connections and the shared House side.
     With `redownload`, the next bank sync fetches recent history again from the start."""
@@ -145,7 +149,8 @@ def erase_personal(db: Session, user_id: int, remove_accounts: bool = False, rec
     accts = _my_accounts(db)
     ids = [a.id for a in accts]
     if ids:
-        tx_ids = list(db.scalars(select(Transaction.id).where(Transaction.account_id.in_(ids))))
+        kept = Transaction.moved_to.is_(None)  # moved charges stay hidden, so a re-sync matches them (see _csv_query)
+        tx_ids = list(db.scalars(select(Transaction.id).where(Transaction.account_id.in_(ids), kept)))
         for chunk in (tx_ids[i:i + 500] for i in range(0, len(tx_ids), 500)):
             db.execute(update(Receipt).where(Receipt.transaction_id.in_(chunk)).values(transaction_id=None))
             db.execute(update(LoanPayment).where(LoanPayment.transaction_id.in_(chunk)).values(transaction_id=None))
@@ -154,7 +159,7 @@ def erase_personal(db: Session, user_id: int, remove_accounts: bool = False, rec
             db.execute(update(Transaction).where(Transaction.moved_to.in_(chunk)).values(moved_to=None))
             db.execute(delete(DuplicateDecision).where(or_(DuplicateDecision.tx_a.in_(chunk),
                                                            DuplicateDecision.tx_b.in_(chunk))))
-        db.execute(delete(Transaction).where(Transaction.account_id.in_(ids)))
+        db.execute(delete(Transaction).where(Transaction.account_id.in_(ids), kept))
         db.execute(delete(BalanceSnapshot).where(BalanceSnapshot.account_id.in_(ids)))
         db.execute(delete(InvestmentFlow).where(InvestmentFlow.account_id.in_(ids)))
     if receipts:

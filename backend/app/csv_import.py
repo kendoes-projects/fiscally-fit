@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .access import account_clause, category_clause, owner
@@ -333,7 +333,8 @@ def _dupe_index(db: Session, acct_ids: list[int], start: date, end: date) -> dic
     if not acct_ids:
         return out
     for t in db.scalars(select(Transaction).where(Transaction.account_id.in_(acct_ids), Transaction.posted >= start - timedelta(days=4),
-                                                  Transaction.posted <= end + timedelta(days=4), Transaction.duplicate_of.is_(None))):
+                                                  Transaction.posted <= end + timedelta(days=4),
+                                                  or_(Transaction.duplicate_of.is_(None), Transaction.moved_to.is_not(None)))):
         out[(t.account_id, Decimal(t.amount))].append([t.posted, (t.description or "").lower(), False, t.source in BANK_SOURCES])
     return out
 

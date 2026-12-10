@@ -13,7 +13,7 @@ from collections import defaultdict
 from decimal import Decimal
 from difflib import SequenceMatcher
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .access import account_clause
@@ -208,7 +208,7 @@ def csv_twin(db: Session, bank: Transaction, taken: set[int] | None = None) -> T
     cands = db.scalars(select(Transaction).where(
         Transaction.account_id == bank.account_id, Transaction.source == "csv", Transaction.amount == bank.amount,
         Transaction.posted >= bank.posted - timedelta(days=CSV_DAYS), Transaction.posted <= bank.posted + timedelta(days=CSV_DAYS),
-        Transaction.duplicate_of.is_(None), Transaction.moved_to.is_(None)))
+        or_(Transaction.duplicate_of.is_(None), Transaction.moved_to.is_not(None))))  # a moved copy still counts
     best = None
     for c in cands:
         if (taken and c.id in taken) or _decided(db, c.id, bank.id):
@@ -236,6 +236,8 @@ def absorb(db: Session, bank: Transaction, copy: Transaction, overwrite: bool = 
     if not db.scalar(select(LoanPayment.id).where(LoanPayment.transaction_id == bank.id)):
         for lp in db.scalars(select(LoanPayment).where(LoanPayment.transaction_id == copy.id)):
             lp.transaction_id = bank.id
+    if copy.moved_to:  # the copy was moved to the other side: the kept row takes its place, so it stays hidden too
+        bank.moved_to, bank.duplicate_of, copy.moved_to = copy.moved_to, copy.moved_to, None
     copy.duplicate_of = bank.id
 
 
