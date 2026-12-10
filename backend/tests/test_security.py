@@ -66,6 +66,20 @@ def test_idle_sign_out_pin_lock_and_sign_out_everywhere(app, person, monkeypatch
     assert a.get("/api/accounts").status_code == 200 and b.get("/api/accounts").status_code == 401
 
 
+def test_old_cookie_cant_reset_pin_tries(app, person):
+    a = _login(app, person)
+    a.post("/api/auth/pin", json={"password": PW, "pin": "2468"})
+    a.post("/api/auth/lock")
+    saved = dict(a.cookies)                      # the cookie from before any wrong PIN
+    for _ in range(4):
+        assert a.post("/api/auth/unlock", json={"pin": "0000"}).status_code == 400
+    a.cookies.clear()
+    a.cookies.update(saved)                      # replay it: the server still remembers 4 wrong tries
+    assert a.post("/api/auth/unlock", json={"pin": "0000"}).status_code == 401
+    a.cookies.update(saved)
+    assert a.get("/api/accounts").status_code == 401   # and that old cookie is signed out
+
+
 def test_password_change_signs_out_other_devices(app, person):
     a, b = _login(app, person), _login(app, person, ua="Mozilla/5.0 (iPhone) Safari/604")
     a.patch("/api/me", json={"current_password": PW, "new_password": PW + "-2"})

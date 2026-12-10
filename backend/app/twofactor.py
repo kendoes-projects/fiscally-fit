@@ -89,6 +89,13 @@ def blocked(addr: str) -> int:
         return int(FAIL_WINDOW - (now - recent[0])) if len(recent) >= MAX_FAILS else 0
 
 
+def tries(addr: str) -> int:
+    """Failures from this address in the last FAIL_WINDOW."""
+    now = time.time()
+    with _lock:
+        return sum(1 for t in _fails.get(addr, []) if now - t < FAIL_WINDOW)
+
+
 def failed(addr: str) -> None:
     with _lock:
         _fails.setdefault(addr, []).append(time.time())

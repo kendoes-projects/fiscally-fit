@@ -117,18 +117,22 @@ def check(request: Request, db: Session, user: User | None) -> User:
 
 
 def unlock(request: Request, db: Session, user: User, pin: str) -> dict:
+    from . import twofactor
+    key = f"pin:{user.id}"  # counted on the server: replaying an older cookie can't reset the tries
     stored = settings_store.get(db, "pin_hash")
     if stored and security.verify_password(pin or "", stored):
         request.session.pop("lk", None)
-        request.session["pin_fails"] = 0
         request.session["seen"] = int(time.time())
+        twofactor.cleared(key)
         return {"ok": True}
-    fails = int(request.session.get("pin_fails") or 0) + 1
+    twofactor.failed(key)
+    fails = twofactor.tries(key)
     if fails >= PIN_TRIES:
+        twofactor.cleared(key)
         record(db, request, user, False, "pin", "too many wrong PINs: signed out")
+        sign_out_everywhere(request, db, user, keep_this=False)  # old copies of this cookie stop working too
         request.session.clear()
         raise HTTPException(401, "Too many wrong PINs. Sign in again with your password.")
-    request.session["pin_fails"] = fails
     raise HTTPException(400, f"Wrong PIN. {PIN_TRIES - fails} tr{'y' if PIN_TRIES - fails == 1 else 'ies'} left.")
 
 
