@@ -6,6 +6,13 @@
   year, 1/3/5/10 years, everything or your own dates; by kind of investment (stocks, bonds, crypto, cash…, with mixed
   accounts split by percentage) and by kind of account; a money-weighted return % and per-year %; year by year; and a
   way to type in or import past years from old statements.
+- **Holdings** from Plaid's investments product and SimpleFIN: Growth & returns now splits each account by what the
+  brokerage says it holds (anything it doesn't describe shows as Unknown) and lists the top holdings with their gains.
+- **Saving rate** on Retirement: the share of income going into investments, against a goal (15% unless you change it).
+- **Horizon** and **Citrus** themes, and a quieter glass look in every theme (lighter blur, no coloured glows).
+- Fixes: a charge moved to House could come back on the Personal side (and count twice) after a CSV re-import, a bank
+  sync, a switch to Plaid, Erase imported history or Start fresh; replaying an old sign-in cookie could reset the
+  5-try PIN limit.
 - Settings search, a welcome tour, CSV budget plans (with a template, or start by hand), Undo in Review.
 - Fixes: dates on Windows, backups no longer report success when the dump failed, `BIND` setting.
 

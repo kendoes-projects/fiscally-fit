@@ -1056,3 +1056,5 @@ table.band th:last-child { border-radius: 0 10px 10px 0; }
 :root.horizon .tile.hero .label, :root.horizon .tile.hero .sub,
 :root.citrus .tile.hero .label, :root.citrus .tile.hero .sub { color: var(--hero-text) !important; opacity: 0.8; }
 :root.horizon .brand .logo, :root.citrus .brand .logo { background: var(--blue-fill); color: var(--on-text); }
+:root.horizon .pos, :root.citrus .pos { color: var(--green); }
+:root.horizon .neg, :root.citrus .neg { color: var(--red); }

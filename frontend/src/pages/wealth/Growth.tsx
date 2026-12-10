@@ -17,6 +17,8 @@ interface Report {
   period: string; periods: Record<string, string>; start: string; end: string; first: string | null
   total: Sum | null; accounts: Acct[]; by_asset: Row[]; by_kind: Row[]; years: Year[]
   series: { label: string; value: number; invested: number; growth: number }[]; asset_classes: Record<string, string>
+  holdings: { symbol: string | null; name: string; asset_class: string; account: string; value: number
+    cost_basis: number | null; gain: number | null; share_pct: number | null; as_of: string }[]
 }
 
 const SHORT: Record<string, string> = { stocks: 'Stocks', bonds: 'Bonds', crypto: 'Crypto', cash: 'Cash', real_estate: 'Real estate', other: 'Other' }
@@ -71,7 +73,7 @@ export default function Growth() {
           {nice(t.since)} to {nice(d.end)}{t.partial && <> · history starts {nice(t.since)}, so that's as far back as this goes</>}
         </div>
         <div className="tiles">
-          <div className="glass tile"><span className="label">Worth now</span><span className="value">{money0(t.end_value)}</span>
+          <div className="glass tile hero"><span className="label">Worth now</span><span className="value">{money0(t.end_value)}</span>
             <span className="sub">{money0(t.start_value)} at the start</span></div>
           <div className="glass tile"><span className="label">You put in</span><span className="value">{money0(t.put_in)}</span>
             <span className="sub">{t.taken_out > 0 ? `${money0(t.taken_out)} taken out` : 'nothing taken out'}</span></div>
@@ -85,8 +87,8 @@ export default function Growth() {
           <section className="glass card">
             <h2>Worth vs. money put in</h2>
             <Trend data={d.series} lines={[
-              { key: 'value', name: 'Worth', color: '#4eb4ff', area: true },
-              { key: 'invested', name: 'Money put in', color: '#b9b4ff' },
+              { key: 'value', name: 'Worth', color: 'var(--chart-line)', area: true },
+              { key: 'invested', name: 'Money put in', color: 'var(--chart-out)', dash: true },
             ]} />
             <div className="small muted">The gap between the lines is growth. "Money put in" starts at what the accounts were worth on the first day.</div>
           </section>
@@ -117,6 +119,27 @@ export default function Growth() {
             </table>
           </div>
         </section>
+
+        {d.holdings.length > 0 && (
+          <section className="glass card">
+            <div className="toolbar"><h2>Top holdings</h2><span className="chip">from your brokerage · {nice(d.holdings[0].as_of)}</span></div>
+            <div className="table-scroll">
+              <table className="table band">
+                <thead><tr><th>Holding</th><th>Kind</th><th>Account</th><th className="num">Worth</th><th className="num">Gain</th><th className="num">Share</th></tr></thead>
+                <tbody>{d.holdings.map((h, i) => (
+                  <tr key={i}>
+                    <td>{h.symbol && <b>{h.symbol} </b>}<span className={h.symbol ? 'small muted' : ''}>{h.name}</span></td>
+                    <td><span className="chip">{SHORT[h.asset_class] ?? 'Unknown'}</span></td>
+                    <td><span className="chip">{h.account}</span></td>
+                    <td className="num">{money0(h.value)}</td>
+                    <td className={`num ${cls(h.gain)}`}>{h.gain == null ? '–' : `${h.gain >= 0 ? '▲' : '▼'} ${money0(Math.abs(h.gain))}`}</td>
+                    <td className="num">{h.share_pct == null ? '–' : `${h.share_pct}%`}</td>
+                  </tr>))}</tbody>
+              </table>
+            </div>
+            <div className="small muted">What each brokerage reports on its last sync. A holding it doesn't describe shows as Unknown.</div>
+          </section>
+        )}
 
         {d.years.length > 1 && (
           <section className="glass card">

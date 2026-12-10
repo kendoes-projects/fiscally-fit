@@ -11,8 +11,8 @@ interface Inv { id: number; name: string; institution: string | null; tax_type: 
 interface InvData { accounts: Inv[]; total: number; series: { label: string; total: number | null }[]; tax_types: Record<string, string> }
 interface Group { group: string; name: string; accounts: string[]; contributed: number; limit: { limit: number; base: number; catch_up: number; note: string } | null; left: number | null; per_month_to_max: number; over: boolean }
 interface TaxData { year: number; years: number[]; limits_known: boolean; accounts: { id: number; name: string; tax_label: string; contributed: number; from_bank: number; typed: boolean }[]; groups: Group[]; age: number | null; months_left: number; deadline_note: string; prefs: Prefs }
-interface Prefs { birth_year: number | null; hsa_coverage: string; retire_age: number; return_low: number; return_mid: number; return_high: number; inflation: number; withdrawal: number; monthly_contribution: number | null; retire_spending: number | null }
-interface Ret { ready: boolean; reason?: string; prefs: Prefs; saved: number; monthly: number; monthly_detected: number; spending: number; spending_detected: number; age: number | null; target: number | null
+interface Prefs { birth_year: number | null; hsa_coverage: string; retire_age: number; return_low: number; return_mid: number; return_high: number; inflation: number; withdrawal: number; monthly_contribution: number | null; retire_spending: number | null; saving_goal_pct: number }
+interface Ret { ready: boolean; reason?: string; prefs: Prefs; saved: number; monthly: number; monthly_detected: number; spending: number; spending_detected: number; age: number | null; target: number | null; income: number; saving_pct: number | null
   years?: number; paths?: Record<'low' | 'mid' | 'high', { age: number; value: number }[]>; ends?: Record<'low' | 'mid' | 'high', number>; gap?: number; on_track?: boolean; needed_monthly?: number; income_mid?: number }
 
 export default function Wealth() {
@@ -169,9 +169,14 @@ function Retirement() {
         {f('birth_year', 'Birth year')}{f('retire_age', 'Retire at')}
         {f('monthly_contribution', 'Saving / month', `${r.monthly_detected} (seen)`, 130)}
         {f('retire_spending', 'Yearly spending in retirement', `${Math.round(r.spending_detected)} (last 12 mo)`, 170)}
-        {f('return_mid', 'Return %')}{f('inflation', 'Inflation %')}{f('withdrawal', 'Withdrawal %')}
+        {f('return_mid', 'Return %')}{f('inflation', 'Inflation %')}{f('withdrawal', 'Withdrawal %')}{f('saving_goal_pct', 'Saving goal % of income', undefined, 150)}
         <button className="btn">Update</button>
       </form>
+      {r.saving_pct != null && (
+        <div className="tiles"><div className="glass tile"><span className="label">Saving rate</span>
+          <span className={`value ${r.saving_pct >= p.saving_goal_pct ? 'pos' : 'neg'}`}>{r.saving_pct}%</span>
+          <span className="sub">{r.saving_pct >= p.saving_goal_pct ? '▲' : '▼'} goal {p.saving_goal_pct}% of income · {money0(r.monthly * 12)} of {money0(r.income)} a year</span></div></div>
+      )}
       {!r.ready ? <section className="glass card empty">{r.reason}</section> : (
         <>
           <div className="tiles">

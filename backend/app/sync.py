@@ -65,6 +65,9 @@ def import_account_set(db: Session, data: dict, window_start: date) -> dict:
         acct.balance_date = _from_ts(a.get("balance-date")) or today
         db.flush()
         snapshot(db, acct, acct.balance_date, acct.balance)
+        if a.get("holdings") is not None:
+            from .holdings import from_simplefin
+            from_simplefin(db, acct, a["holdings"])
         if acct.hidden:  # hidden (e.g. switched to Plaid): keep the balance, skip the charges so nothing doubles up
             continue
 

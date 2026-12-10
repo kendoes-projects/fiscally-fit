@@ -132,6 +132,21 @@ class InvestmentFlow(Base):
     note: Mapped[str | None] = mapped_column(String(80))
 
 
+class Holding(Base):
+    """One position in an investment account, as of the last bank sync (Plaid or SimpleFIN). Replaced on every sync;
+    the account's value history stays in BalanceSnapshot."""
+    __tablename__ = "holdings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    symbol: Mapped[str | None] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(200))
+    asset_class: Mapped[str] = mapped_column(String(12))  # a growth.ASSET_CLASSES key, or "unset"
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    value: Mapped[Decimal] = mapped_column(Money)
+    cost_basis: Mapped[Decimal | None] = mapped_column(Money)
+    as_of: Mapped[date] = mapped_column(Date)
+
+
 class BalanceSnapshot(Base):
     __tablename__ = "balance_snapshots"
     __table_args__ = (UniqueConstraint("account_id", "date"),)

@@ -188,6 +188,15 @@ def create(db: Session, months: int = 7, seed: int = 7, today: date | None = Non
     loan.balance, loan.balance_date = loan_bal, today
     roth.balance, roth.balance_date = roth_bal, today
     roth.asset_class, roth.asset_mix = "mix", '{"stocks": 90, "bonds": 10}'
+    from .holdings import save as save_holdings  # what the brokerage reports; Growth & returns splits by these
+    db.flush()
+    save_holdings(db, roth, [
+        {"symbol": sym, "name": name, "asset_class": cls, "quantity": None, "value": (roth_bal * D(share)).quantize(D("0.01")),
+         "cost_basis": (roth_bal * D(share) * D(cost)).quantize(D("0.01"))}
+        for sym, name, cls, share, cost in (("VTI", "Vanguard Total Stock Market ETF", "stocks", "0.6", "0.82"),
+                                            ("VXUS", "Vanguard Total International Stock ETF", "stocks", "0.28", "0.9"),
+                                            ("BND", "Vanguard Total Bond Market ETF", "bonds", "0.09", "1.04"),
+                                            ("VMFXX", "Vanguard Federal Money Market Fund", "cash", "0.03", "1"))], today)
     db.add_all(snaps)
     _investment_history(db, A, alex, roth, first, rnd)
 

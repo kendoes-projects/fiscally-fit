@@ -30,7 +30,8 @@ LIMITS = {
 }
 RETURN_WORDS = re.compile(r"(dividend|interest|capital gain|reinvest|cap gain|fee|adr|distribution)", re.I)
 PREFS = {"birth_year": None, "hsa_coverage": "self", "retire_age": 65, "return_low": 4.0, "return_mid": 6.0,
-         "return_high": 8.0, "inflation": 2.5, "withdrawal": 4.0, "monthly_contribution": None, "retire_spending": None}
+         "return_high": 8.0, "inflation": 2.5, "withdrawal": 4.0, "monthly_contribution": None, "retire_spending": None,
+         "saving_goal_pct": 15.0}
 
 
 def prefs(db: Session) -> dict:
@@ -57,6 +58,8 @@ def save_prefs(db: Session, body: dict) -> dict:
                 raise ValueError(f"{k.replace('_', ' ')} should be a number") from None
     if cur["birth_year"] and not 1900 < cur["birth_year"] <= date.today().year:
         raise ValueError("Birth year doesn't look right")
+    if not 0 <= cur["saving_goal_pct"] <= 100:
+        raise ValueError("Saving goal should be a percent between 0 and 100")
     if not 40 <= int(cur["retire_age"]) <= 85:
         raise ValueError("Retirement age should be between 40 and 85")
     settings_store.put(db, "wealth_prefs", json.dumps(cur))
@@ -206,14 +209,19 @@ def retirement(db: Session, today: date | None = None) -> dict:
     six = sum(max(0.0, _flows(db, a, add_months(today, -6), today)) for a in accts if a.tax_type != "hsa" and a.tax_type != "529")
     monthly = float(p["monthly_contribution"]) if p["monthly_contribution"] is not None else round(six / 6, 2)
     # spending in retirement: typed, else the last 12 months of Personal spending
-    spent = 0.0
+    spent = earned = 0.0
     for t in book_transactions(db, "personal", add_months(today.replace(day=1), -12), today.replace(day=1)):
-        if classify(t, "personal") == "expense":
+        kind = classify(t, "personal")
+        if kind == "expense":
             spent += float(-t.amount)
+        elif kind == "income":
+            earned += float(t.amount)
     spending = float(p["retire_spending"]) if p["retire_spending"] else round(spent, 2)
     age = _age(p, today)
     out = {"prefs": p, "saved": round(saved, 2), "monthly": monthly, "monthly_detected": round(six / 6, 2),
-           "spending": spending, "spending_detected": round(spent, 2), "age": age,
+           "spending": spending, "spending_detected": round(spent, 2), "age": age, "income": round(earned, 2),
+           # share of income going into investments, against the goal in prefs
+           "saving_pct": round(monthly * 12 / earned * 100, 1) if earned > 0 else None,
            "target": round(spending / (p["withdrawal"] / 100), 2) if p["withdrawal"] else None}
     if age is None:
         out["ready"] = False

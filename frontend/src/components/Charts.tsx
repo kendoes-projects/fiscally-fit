@@ -40,7 +40,7 @@ export function Donut({ data, total, label, onPick }: { data: CatAmount[]; total
   )
 }
 
-export interface LineSpec { key: string; name: string; color: string; area?: boolean }
+export interface LineSpec { key: string; name: string; color: string; area?: boolean; dash?: boolean }
 
 let gid = 0
 /** The peak marker: a dot with a pill showing the value (from the card-animation design). */
@@ -95,7 +95,7 @@ export function Trend({ data, lines, xKey = 'label', height = 240, peak }: {
               legendType="none" tooltipType="none" isAnimationActive />
           ))}
           {lines.map((l) => (
-            <Line key={l.key} type="monotone" dataKey={l.key} name={l.name} stroke={l.color} strokeWidth={3} dot={false}
+            <Line key={l.key} type="monotone" dataKey={l.key} name={l.name} stroke={l.color} strokeWidth={3} dot={false} strokeDasharray={l.dash ? '6 5' : undefined}
               connectNulls activeDot={{ r: 5, fill: '#fff', stroke: l.color, strokeWidth: 2.5 }} />
           ))}
           {top && <ReferenceDot x={top.x} y={top.y} r={0} ifOverflow="visible"

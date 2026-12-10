@@ -268,6 +268,7 @@ def sync_item(db: Session, item: PlaidItem, client=None) -> dict:
         new_txs = _apply(db, by_id, added, modified, removed, counts)
         item.cursor = cur
         _liabilities(db, item, tok, by_id, client)
+        _holdings(db, item, tok, by_id, client)
         item.status, item.error, item.last_sync = "ok", None, datetime.now(UTC).replace(tzinfo=None)
         db.flush()
         from .autocat import auto_categorize
@@ -338,6 +339,14 @@ def _apply(db: Session, by_id: dict, added: list, modified: list, removed: list,
         db.delete(old)
         counts["removed"] += 1
     return new_txs
+
+
+def _holdings(db: Session, item: PlaidItem, tok: str, by_id: dict, client=None) -> None:
+    from .holdings import from_plaid
+    try:
+        from_plaid(db, _call(db, "/investments/holdings/get", {"access_token": tok}, client), by_id)
+    except PlaidError as exc:  # no brokerage accounts on this login, or the product isn't enabled
+        log.info("No holdings for %s: %s", item.institution, exc)
 
 
 def _liabilities(db: Session, item: PlaidItem, tok: str, by_id: dict, client=None) -> None:

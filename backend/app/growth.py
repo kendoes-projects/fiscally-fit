@@ -195,6 +195,8 @@ def report(db: Session, period: str = "12m", start: str | None = None, end: str 
     first = min((s[0][0] for s, _ in data.values() if s), default=None)
     s, e = bounds(period, today, first, start, end)
 
+    from . import holdings
+    held = holdings.mixes(db, accts)
     rows, by_asset, by_kind = [], defaultdict(list), defaultdict(list)
     kind_names: dict[str, str] = {}
     for a in accts:
@@ -205,7 +207,7 @@ def report(db: Session, period: str = "12m", start: str | None = None, end: str 
         k, kname = account_kind(a)
         kind_names[k] = kname
         by_kind[k].append(m)
-        split = mix(a)
+        split = held.get(a.id) or mix(a)  # the brokerage's holdings beat the split typed on the account
         for cls, share in split.items():
             by_asset[cls].append(_scale(m, share))
         rows.append({"id": a.id, "name": a.label, "institution": a.institution,
@@ -224,7 +226,7 @@ def report(db: Session, period: str = "12m", start: str | None = None, end: str 
     return {"period": period, "periods": PERIODS, "start": (s + timedelta(days=1)).isoformat(), "end": e.isoformat(),
             "first": first.isoformat() if first else None, "total": total, "accounts": rows,
             "by_asset": asset_rows, "by_kind": kind_rows, "series": _series(accts, data, s, e),
-            "years": _years(accts, data, s, e), "asset_classes": ASSET_CLASSES}
+            "years": _years(accts, data, s, e), "asset_classes": ASSET_CLASSES, "holdings": holdings.top(db, accts)}
 
 
 def _series(accts, data, s: date, e: date) -> list[dict]:

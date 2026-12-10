@@ -16,7 +16,18 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .access import account_clause
-from .models import BANK_SOURCES, Account, Asset, BalanceSnapshot, DuplicateDecision, InvestmentFlow, LoanPayment, Receipt, Transaction
+from .models import (
+    BANK_SOURCES,
+    Account,
+    Asset,
+    BalanceSnapshot,
+    DuplicateDecision,
+    Holding,
+    InvestmentFlow,
+    LoanPayment,
+    Receipt,
+    Transaction,
+)
 
 
 def _csv_query(db: Session, book: str, account_id: int | None, start: date | None, end: date | None):
@@ -162,6 +173,7 @@ def erase_personal(db: Session, user_id: int, remove_accounts: bool = False, rec
         db.execute(delete(Transaction).where(Transaction.account_id.in_(ids), kept))
         db.execute(delete(BalanceSnapshot).where(BalanceSnapshot.account_id.in_(ids)))
         db.execute(delete(InvestmentFlow).where(InvestmentFlow.account_id.in_(ids)))
+        db.execute(delete(Holding).where(Holding.account_id.in_(ids)))
     if receipts:
         db.execute(delete(Receipt).where(Receipt.owner_id == user_id))
     removed = 0
