@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
-import { useApp } from '../App'
+import { themeClass, useApp } from '../App'
 import PlaidSection from '../components/PlaidSection'
 import PrivacySection from '../components/PrivacySection'
 import SecuritySection from '../components/SecuritySection'
@@ -92,7 +92,7 @@ export default function Settings() {
   }, [q])
   const pickTheme = (t: string) => {
     localStorage.setItem('ledger.theme', t)
-    document.documentElement.className = t
+    document.documentElement.className = themeClass(t)
     setTheme(t)
   }
 
@@ -142,7 +142,7 @@ export default function Settings() {
       <section className="glass card">
         <h2>Appearance</h2>
         <div className="seg">
-          {[['dark', 'Dark'], ['dusk', 'Dusk'], ['light', 'Light'], ['auto', 'Match device']].map(([v, l]) => (
+          {[['dark', 'Dark'], ['dusk', 'Dusk'], ['light', 'Light'], ['horizon', 'Horizon'], ['citrus', 'Citrus'], ['auto', 'Match device']].map(([v, l]) => (
             <button key={v} className={theme === v ? 'on' : ''} onClick={() => pickTheme(v)}>{l}</button>
           ))}
         </div>

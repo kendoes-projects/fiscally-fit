@@ -19,7 +19,9 @@
   --green: #30d158;
   --orange: #ffb536;
   --red: #ff5a7a;
-  --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 36px rgba(5, 3, 30, 0.45);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.06);
+  --on-text: #fff; /* text on accent fills */
+  --slice-1: #8c7fff; --slice-2: #4eb4ff; --slice-3: #fbb8ff; --slice-4: #ffb536; --slice-unknown: #8e8e93;
   --radius: 22px;
   --chart-in: #8c7fff;
   --chart-out: #ff5a7a;
@@ -33,7 +35,7 @@
     --border: rgba(54, 41, 183, 0.08); --hairline: rgba(54, 41, 183, 0.08); --text: #1d1b33; --text2: #6b6984;
     --fill: rgba(54, 41, 183, 0.07); --fill-strong: #ffffff; --blue: #3629b7; --blue-fill: #3629b7;
     --coral: #e3244f; --red: #e3244f; --green: #1f8a4c; --orange: #b56a00;
-    --card-shadow: 0 1px 2px rgba(54, 41, 183, 0.04), 0 10px 30px rgba(54, 41, 183, 0.08);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.06);
     --chart-in: #3629b7; --chart-out: #ff4267; --chart-line: #3629b7; --tooltip-bg: rgba(255, 255, 255, 0.97);
     color-scheme: light;
   }
@@ -43,7 +45,7 @@
   --border: rgba(54, 41, 183, 0.08); --hairline: rgba(54, 41, 183, 0.08); --text: #1d1b33; --text2: #6b6984;
   --fill: rgba(54, 41, 183, 0.07); --fill-strong: #ffffff; --blue: #3629b7; --blue-fill: #3629b7;
   --coral: #e3244f; --red: #e3244f; --green: #1f8a4c; --orange: #b56a00;
-  --card-shadow: 0 1px 2px rgba(54, 41, 183, 0.04), 0 10px 30px rgba(54, 41, 183, 0.08);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.06);
   --chart-in: #3629b7; --chart-out: #ff4267; --chart-line: #3629b7; --tooltip-bg: rgba(255, 255, 255, 0.97);
   color-scheme: light;
 }
@@ -77,7 +79,7 @@ h2 { font-size: 16px; font-weight: 600; margin: 0; }
 
 .glass {
   background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius);
-  backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(115%); -webkit-backdrop-filter: blur(24px) saturate(115%);
   box-shadow: var(--card-shadow);
 }
 .card { padding: 22px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -85,13 +87,13 @@ h2 { font-size: 16px; font-weight: 600; margin: 0; }
 .nav { flex: 1 1 236px; max-width: 268px; padding: 18px; display: flex; flex-direction: column; gap: 4px; position: relative; }
 .nav .brand { font-weight: 700; font-size: 19px; letter-spacing: -0.4px; white-space: nowrap; padding: 4px 12px 14px; display: flex; align-items: center; gap: 10px; }
 .nav .brand .logo { width: 30px; height: 30px; border-radius: 10px; flex: none; display: grid; place-items: center;
-  background: linear-gradient(135deg, #3629b7 0%, #4eb4ff 140%); box-shadow: 0 6px 16px rgba(54, 41, 183, 0.45); }
+  background: linear-gradient(135deg, #3629b7 0%, #4eb4ff 140%); }
 .nav a { color: var(--text); }
 .nav a.nl { padding: 10px 12px; border-radius: 14px; display: flex; align-items: center; gap: 11px; font-weight: 500; font-size: 13.5px; white-space: nowrap; transition: background 0.15s, color 0.15s; }
 .nav a.nl svg { width: 18px; height: 18px; flex: none; color: var(--text2); transition: color 0.15s; }
 .nav a.nl:hover { background: var(--fill); }
-.nav a.nl.active { background: var(--blue-fill); color: #fff; font-weight: 600; box-shadow: 0 8px 20px rgba(54, 41, 183, 0.35); }
-.nav a.nl.active svg { color: #fff; }
+.nav a.nl.active { background: var(--blue-fill); color: var(--on-text); font-weight: 600; }
+.nav a.nl.active svg { color: var(--on-text); }
 .nav a.nl .badge { margin-left: auto; }
 .cat-badge { display: inline-grid; place-items: center; border-radius: 12px; flex: none; }
 .nav .status { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--fill); color: var(--text2); font-size: 13px; }
@@ -105,7 +107,7 @@ h2 { font-size: 16px; font-weight: 600; margin: 0; }
 .seg { display: inline-flex; padding: 4px; border-radius: 14px; background: var(--fill); gap: 2px; }
 .seg button { border: 0; background: transparent; padding: 8px 18px; border-radius: 11px; font-weight: 500; cursor: pointer; min-height: 36px; color: var(--text2); transition: background 0.15s, color 0.15s; }
 .seg button:hover { color: var(--text); }
-.seg button.on { background: var(--blue-fill); color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(54, 41, 183, 0.3); }
+.seg button.on { background: var(--blue-fill); color: var(--on-text); font-weight: 600; }
 .pill-nav { display: inline-flex; align-items: center; gap: 8px; }
 .pill-nav button { border: 0; background: var(--blue-fill); color: #fff; width: 36px; height: 36px; border-radius: 18px; cursor: pointer; font-size: 18px;
   display: grid; place-items: center; box-shadow: 0 6px 14px rgba(54, 41, 183, 0.35); }
@@ -120,13 +122,12 @@ h2 { font-size: 16px; font-weight: 600; margin: 0; }
 .tile.hero { position: relative; overflow: hidden; border: 0; color: #fff;
   background: radial-gradient(circle at 105% -10%, #4eb4ff 0 34%, transparent 35%),
               radial-gradient(circle at 92% 120%, rgba(78, 180, 255, 0.55) 0 30%, transparent 31%),
-              linear-gradient(135deg, #2a1f9c, #3629b7 55%, #2e6fe0);
-  box-shadow: 0 16px 34px rgba(54, 41, 183, 0.4); }
+              linear-gradient(135deg, #2a1f9c, #3629b7 55%, #2e6fe0); }
 .tile.hero .label, .tile.hero .sub { color: rgba(255, 255, 255, 0.78) !important; }
 .tile.hero .sub.up { color: #ffd1dc !important; }
 .tile.hero.coral { background: radial-gradient(circle at 105% -10%, #ff8aa3 0 34%, transparent 35%),
               radial-gradient(circle at 92% 120%, rgba(255, 181, 54, 0.45) 0 30%, transparent 31%),
-              linear-gradient(135deg, #a3183e, #e3244f 60%, #ff5a7a); box-shadow: 0 16px 34px rgba(227, 36, 79, 0.35); }
+              linear-gradient(135deg, #a3183e, #e3244f 60%, #ff5a7a); }
 .tile .sub { font-size: 13px; color: var(--text2); }
 .up { color: var(--orange) !important; }
 .good { color: var(--green) !important; }
@@ -151,7 +152,7 @@ th { color: var(--text2); font-weight: 500; font-size: 13px; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .scroll { overflow-x: auto; }
 
-.btn { border: 0; background: var(--blue-fill); color: #fff; font-weight: 500; padding: 0 20px; min-height: 40px; border-radius: 14px; cursor: pointer;
+.btn { border: 0; background: var(--blue-fill); color: var(--on-text); font-weight: 500; padding: 0 20px; min-height: 40px; border-radius: 14px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: filter 0.15s, box-shadow 0.15s; }
 .btn:not(.plain):not(.danger):not(.dashed):not(:disabled):hover { filter: brightness(1.12); box-shadow: 0 8px 18px rgba(54, 41, 183, 0.35); }
 .btn.plain { background: var(--fill); color: var(--text); }
@@ -486,7 +487,7 @@ details.sub-card[open] { gap: 14px; }
 .debt-tabs a { text-decoration: none; padding: 8px 18px; border-radius: 11px; font-weight: 500; min-height: 36px; display: inline-flex;
   align-items: center; color: var(--text2); transition: background 0.15s, color 0.15s; }
 .debt-tabs a:hover { color: var(--text); }
-.debt-tabs a.on { background: var(--blue-fill); color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(54, 41, 183, 0.3); }
+.debt-tabs a.on { background: var(--blue-fill); color: var(--on-text); font-weight: 600; }
 
 /* Full review */
 .review-summary { font-size: 15.5px; line-height: 1.55; margin: 4px 0 8px; }
@@ -724,7 +725,7 @@ details.sub-card[open] { gap: 14px; }
   .phone-top { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20; margin: 0;
     padding: calc(8px + env(safe-area-inset-top)) 12px 8px; border-radius: 0 0 20px 20px; border-top: 0; }
   .phone-top .brand-sm .logo { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
-    background: linear-gradient(135deg, #3629b7 0%, #4eb4ff 140%); box-shadow: 0 4px 12px rgba(54, 41, 183, 0.4); }
+    background: linear-gradient(135deg, #3629b7 0%, #4eb4ff 140%); }
   .phone-top .seg.mini { flex: 1; justify-content: center; max-width: 240px; margin: 0 auto; }
   .phone-top .seg.mini button { flex: 1; padding: 6px 10px; min-height: 32px; font-size: 13px; }
   .phone-top .phone-title { flex: 1; text-align: center; font-size: 17px; }
@@ -939,8 +940,7 @@ details.sub-card[open] { gap: 14px; }
   .ins-val b { font-size: 16px; }
 }
 :root.dusk .tile.hero:not(.coral) { background: radial-gradient(circle at 105% -10%, rgba(255, 170, 210, 0.55) 0 34%, transparent 35%),
-  radial-gradient(circle at -10% 120%, rgba(154, 109, 242, 0.6) 0 40%, transparent 41%), linear-gradient(125deg, #b93a8f 0%, #ff3d6e 60%, #a3183c 100%);
-  box-shadow: 0 16px 34px -14px rgba(255, 61, 110, 0.55); }
+  radial-gradient(circle at -10% 120%, rgba(154, 109, 242, 0.6) 0 40%, transparent 41%), linear-gradient(125deg, #b93a8f 0%, #ff3d6e 60%, #a3183c 100%); }
 @media (min-width: 821px) { .bank-card { flex-basis: 310px; } }
 
 /* lock screen + sign-in history */
@@ -1021,3 +1021,38 @@ details.sub-card[open] { gap: 14px; }
 /* CSV import: double-check against what's already here */
 .double-check { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid rgba(127,127,127,.22); margin: 8px 0; }
 .double-check tr.flagged td { background: rgba(239, 68, 68, .07); }
+
+/* HeroUI-style pieces in the app's own tokens: tabs with a raised selected surface, chips, a banded table header */
+:root .seg.tabs button.on { background: var(--glass-strong); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12px;
+  font-weight: 500; background: var(--fill); color: var(--text2); white-space: nowrap; }
+table.band th { background: var(--fill); border-bottom: 0; }
+table.band th:first-child { border-radius: 10px 0 0 10px; }
+table.band th:last-child { border-radius: 0 10px 10px 0; }
+
+/* Horizon and Citrus: light themes (set as "light horizon" / "light citrus", so every light rule applies first).
+   Their accents are too pale for white text, so text on fills is dark and links/gains/losses use deeper shades. */
+:root.horizon {
+  --bg: #fdf9ec; --glass: rgba(255, 255, 255, 0.78); --glass-strong: rgba(255, 255, 255, 0.95); --text: #1d2433; --text2: #4f5668;
+  --border: rgba(29, 36, 51, 0.08); --hairline: rgba(29, 36, 51, 0.08); --fill: rgba(121, 173, 220, 0.16);
+  --blue: #2f6aa3; --blue-fill: #79addc; --on-text: #1d2433; --hero-text: #1d2433; --green: #1f7a3a; --red: #c2410c; --coral: #c2410c;
+  --chart-line: #79addc; --chart-in: #79addc; --chart-out: #f2a27a; --accent2: #f2a27a; --sheet-sticky: #fffdf5;
+  --slice-1: #79addc; --slice-2: #ffc09f; --slice-3: #adf7b6; --slice-4: #ffee93; --slice-unknown: #d3d6d4;
+  --hero: linear-gradient(135deg, #79addc, #ffc09f, #ffee93, #fcf5c7, #adf7b6);
+}
+:root.horizon .ambient .o1 { background: #79addc; }
+:root.horizon .ambient .o2 { background: #ffc09f; }
+:root.citrus {
+  --bg: #f4f6f5; --glass: rgba(255, 255, 255, 0.8); --glass-strong: rgba(255, 255, 255, 0.96); --text: #1f2421; --text2: #555c56;
+  --border: rgba(31, 36, 33, 0.08); --hairline: rgba(31, 36, 33, 0.08); --fill: rgba(135, 142, 136, 0.14);
+  --blue: #b8381d; --blue-fill: #f55d3e; --on-text: #1f2421; --hero-text: #1f2421; --green: #1f7a3a; --red: #c23a1e; --coral: #c23a1e;
+  --chart-line: #f55d3e; --chart-in: #f55d3e; --chart-out: #76bed0; --accent2: #f55d3e; --sheet-sticky: #ffffff;
+  --slice-1: #f55d3e; --slice-2: #76bed0; --slice-3: #f7cb15; --slice-4: #878e88; --slice-unknown: #d3d6d4;
+  --hero: linear-gradient(135deg, #f55d3e, #878e88, #f7cb15, #ffffff, #76bed0);
+}
+:root.citrus .ambient .o1 { background: #f7cb15; }
+:root.citrus .ambient .o2 { background: #76bed0; }
+:root.horizon .tile.hero, :root.citrus .tile.hero { background: var(--hero); color: var(--hero-text); }
+:root.horizon .tile.hero .label, :root.horizon .tile.hero .sub,
+:root.citrus .tile.hero .label, :root.citrus .tile.hero .sub { color: var(--hero-text) !important; opacity: 0.8; }
+:root.horizon .brand .logo, :root.citrus .brand .logo { background: var(--blue-fill); color: var(--on-text); }

@@ -22,7 +22,7 @@ export default function Wealth() {
     <>
       <div className="toolbar">
         <h1>Investments &amp; retirement</h1>
-        <div className="seg desk-only" role="tablist">
+        <div className="seg tabs desk-only" role="tablist">
           {([['inv', 'Investments'], ['growth', 'Growth & returns'], ['tax', 'Roth / 401(k) / HSA'], ['ret', 'Retirement']] as const).map(([k, l]) =>
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{l}</button>)}
         </div>

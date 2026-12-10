@@ -68,6 +68,9 @@ interface Ctx {
   reloadReceipts: () => void
 }
 const AppCtx = createContext<Ctx>(null as unknown as Ctx)
+// Horizon and Citrus are light themes: they ride on every :root.light rule, then add their own colours
+export const themeClass = (t: string) => (t === 'horizon' || t === 'citrus' ? `light ${t}` : t)
+
 export const useApp = () => useContext(AppCtx)
 
 export default function App() {

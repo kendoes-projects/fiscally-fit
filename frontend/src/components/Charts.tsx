@@ -60,7 +60,7 @@ function PeakPill({ cx, cy, value, color, flip }: { cx?: number; cy?: number; va
   )
 }
 
-/** Line chart with a soft glow on each line, an optional fading area under a line, and a pill on the highest point
+/** Line chart with an optional fading area under a line, and a pill on the highest point
  *  of the `peak` line. */
 export function Trend({ data, lines, xKey = 'label', height = 240, peak }: {
   data: object[]; lines: LineSpec[]; xKey?: string; height?: number; peak?: string
@@ -79,12 +79,9 @@ export function Trend({ data, lines, xKey = 'label', height = 240, peak }: {
       <ResponsiveContainer>
         <ComposedChart data={data} margin={{ top: 22, right: 16, bottom: 0, left: 0 }}>
           <defs>
-            <filter id={`${id}-glow`} x="-10%" y="-30%" width="120%" height="160%">
-              <feGaussianBlur stdDeviation="4" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
             {lines.map((l) => (
               <linearGradient key={l.key} id={`${id}-${l.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={l.color} stopOpacity={0.45} /><stop offset="100%" stopColor={l.color} stopOpacity={0} />
+                <stop offset="0%" stopColor={l.color} stopOpacity={0.18} /><stop offset="100%" stopColor={l.color} stopOpacity={0} />
               </linearGradient>
             ))}
           </defs>
@@ -99,7 +96,7 @@ export function Trend({ data, lines, xKey = 'label', height = 240, peak }: {
           ))}
           {lines.map((l) => (
             <Line key={l.key} type="monotone" dataKey={l.key} name={l.name} stroke={l.color} strokeWidth={3} dot={false}
-              connectNulls activeDot={{ r: 5, fill: '#fff', stroke: l.color, strokeWidth: 2.5 }} filter={`url(#${id}-glow)`} />
+              connectNulls activeDot={{ r: 5, fill: '#fff', stroke: l.color, strokeWidth: 2.5 }} />
           ))}
           {top && <ReferenceDot x={top.x} y={top.y} r={0} ifOverflow="visible"
             shape={(p: { cx?: number; cy?: number }) => <PeakPill cx={p.cx} cy={p.cy} value={top!.y} color={peakColor} flip={flip} />} />}
