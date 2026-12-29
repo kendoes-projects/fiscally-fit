@@ -62,7 +62,10 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
       {synced && <button type="button" className="bank-dot" tabIndex={-1} onClick={onOpen}
         title={`Includes ${money(cell.synced)} from the bank. Click to see the charges.`}
         aria-label={`${label}: see the bank charges`} />}
-      <input className="cell-input" inputMode="decimal" aria-label={label} data-r={r} data-c={c} value={text}
+      {cell?.locked && <button type="button" className="lock-mark" tabIndex={-1} onClick={onOpen}
+        title="Uses your own amount: bank charges here aren't counted. Click to see them or unlock."
+        aria-label={`${label}: locked to your own amount`} />}
+      <input className={`cell-input${cell?.locked ? ' locked' : ''}`} inputMode="decimal" aria-label={label} data-r={r} data-c={c} value={text}
         placeholder="–"
         onFocus={(e) => { setFocused(true); setText(cell ? String(cell.total) : ''); setTimeout(() => e.target.select(), 0) }}
         onBlur={() => { setFocused(false); commit() }}

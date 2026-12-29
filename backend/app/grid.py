@@ -11,9 +11,9 @@ from decimal import Decimal
 from sqlalchemy import and_, delete, select
 from sqlalchemy.orm import Session
 
-from .billing_month import month_of
+from .billing_month import locked_out, month_of
 from .house import month_summary, people
-from .models import Account, Category, Transaction
+from .models import Account, Category, CellLock, Transaction
 from .stats import add_months, f
 
 LEDGER_ACCOUNT = "Spreadsheet history"
@@ -34,11 +34,11 @@ def _row_key(kind: str, category_id: int | None, split: str, contributor: str | 
     return f"{kind}:{category_id or 0}:{split}:{contributor or ''}"
 
 
-def _house_txs(db: Session, start: date, end: date) -> list[Transaction]:
+def _house_txs(db: Session, start: date, end: date, keep_locked: bool = False) -> list[Transaction]:
     """Every House transaction the spreadsheet counts for the months start (inclusive) to end (exclusive):
     by the month each payment is for, so a bill paid on the 1st can count for the month before."""
     from .billing_month import house_txs
-    return house_txs(db, start, end)
+    return house_txs(db, start, end, keep_locked=keep_locked)
 
 
 def _place(t: Transaction, by_id: dict, ppl: dict) -> tuple[str, dict, Decimal] | None:
@@ -85,7 +85,9 @@ def cell_transactions(db: Session, year: int, month: int, key: str | None = None
     db.commit()
     start = date(year, month, 1)
     items, label = [], None
-    for t in _house_txs(db, start, add_months(start, 1)):
+    txs = _house_txs(db, start, add_months(start, 1), keep_locked=True)
+    out = locked_out(db, txs)
+    for t in txs:
         placed = _place(t, by_id, ppl)
         if placed is None:
             continue
@@ -109,9 +111,10 @@ def cell_transactions(db: Session, year: int, month: int, key: str | None = None
             "manual": manual, "posted_month": t.posted.strftime("%Y-%m"),
             "for_month": t.for_month.strftime("%Y-%m") if t.for_month else None,
             "moved": month_of(t) != t.posted.replace(day=1),
+            "not_counted": t.id in out,  # in a locked cell: listed, not added up
         })
     items.sort(key=lambda i: (i["posted"], i["id"]))
-    synced = sum(i["amount"] for i in items if not i["manual"])
+    synced = sum(i["amount"] for i in items if not i["manual"] and not i["not_counted"])
     manual_sum = sum(i["amount"] for i in items if i["manual"])
     cat_obj = None
     if key is not None and items:
@@ -119,7 +122,7 @@ def cell_transactions(db: Session, year: int, month: int, key: str | None = None
     early = cat_obj.early_days if cat_obj is not None else None
     return {"year": year, "month": month, "key": key, "kind": kind, "label": label,
             "category_id": cat_obj.id if cat_obj is not None else None, "category_name": cat_obj.name if cat_obj is not None else None,
-            "early_days": early,
+            "early_days": early, "locked": _is_locked(db, start, key),
             "transactions": items, "total": round(synced + manual_sum, 2),
             "synced": round(synced, 2), "manual": round(manual_sum, 2)}
 
@@ -167,13 +170,16 @@ def get_grid(db: Session, year: int) -> dict:
             add_meta(_row_key("contribution", contrib.id, "shared", p), kind="contribution", category_id=contrib.id,
                      split="shared", contributor=p, label=f"Put in by {ppl[p]}", color="#30D158", editable=True)
 
+    locks = {(lk.month, lk.category_id, lk.slot) for lk in db.scalars(select(CellLock))}
     rows = []
     for key, m in meta.items():
         months = []
         for mo in range(1, 13):
             c = cells.get(key, {}).get(mo)
             if c and (c["n_manual"] or c["synced"]):
-                months.append({"total": f(c["manual"] + c["synced"]), "synced": f(c["synced"]), "manual": f(c["manual"])})
+                months.append({"total": f(c["manual"] + c["synced"]), "synced": f(c["synced"]), "manual": f(c["manual"]),
+                               "locked": (date(year, mo, 1), m["category_id"], (m["contributor"] or "") if m["kind"] == "contribution"
+                                          else m["split"]) in locks})
             else:
                 months.append(None)
         filled = [x["total"] for x in months if x is not None]
@@ -231,3 +237,37 @@ def set_cell(db: Session, year: int, month: int, category_id: int, split: str, c
                            split="shared" if is_contrib else split,
                            contributor=contributor if is_contrib else None, source="grid"))
     db.commit()
+
+
+def _is_locked(db: Session, month: date, key: str | None) -> bool:
+    if not key:
+        return False
+    _kind, cat, split, who = key.split(":")
+    slot = who if _kind == "contribution" else split
+    return db.scalar(select(CellLock.id).where(CellLock.month == month, CellLock.category_id == int(cat),
+                                               CellLock.slot == slot)) is not None
+
+
+def lock_cell(db: Session, year: int, month: int, category_id: int, split: str, contributor: str | None,
+              locked: bool) -> None:
+    """Lock a cell to the amount it shows now (syncs and imports stop changing it), or unlock it.
+    Unlocking removes the typed amount, so the bank charges aren't counted on top of it."""
+    cat = db.get(Category, category_id)
+    if not cat or cat.book != "house":
+        raise ValueError("Unknown house category")
+    slot = (contributor or "") if cat.kind == "contribution" else split
+    start = date(year, month, 1)
+    where = (CellLock.month == start, CellLock.category_id == category_id, CellLock.slot == slot)
+    if not locked:
+        db.execute(delete(CellLock).where(*where))
+        db.commit()
+        set_cell(db, year, month, category_id, split, contributor, None)
+        return
+    if db.scalar(select(CellLock.id).where(*where)):
+        return
+    key = _row_key("contribution" if cat.kind == "contribution" else "bill", category_id,
+                   "shared" if cat.kind == "contribution" else split, contributor if cat.kind == "contribution" else None)
+    now = Decimal(str(cell_transactions(db, year, month, key=key)["total"]))
+    db.add(CellLock(month=start, category_id=category_id, slot=slot))
+    db.commit()
+    set_cell(db, year, month, category_id, split, contributor, now)  # bank part is 0 now, so this writes the full amount

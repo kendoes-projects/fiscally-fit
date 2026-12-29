@@ -42,6 +42,16 @@ def house_grid_cell(body: CellBody, db: Session = Depends(get_db), _=Depends(hou
         raise HTTPException(400, str(exc))
     return grid.get_grid(db, body.year)
 
+@router.put("/api/house/grid/lock")
+def house_grid_lock(body: CellBody, db: Session = Depends(get_db), _=Depends(house_user)):
+    if not 1 <= body.month <= 12:
+        raise HTTPException(400, "Bad month")
+    try:
+        grid.lock_cell(db, body.year, body.month, body.category_id, body.split, body.contributor, body.locked)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return grid.get_grid(db, body.year)
+
 @router.get("/api/house/sheet-check")
 def sheet_check_get(year: int, all: bool = False, db: Session = Depends(get_db), _=Depends(house_user)):
     from .. import sheet_check

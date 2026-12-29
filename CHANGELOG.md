@@ -6,6 +6,9 @@
   year, 1/3/5/10 years, everything or your own dates; by kind of investment (stocks, bonds, crypto, cash…, with mixed
   accounts split by percentage) and by kind of account; a money-weighted return % and per-year %; year by year; and a
   way to type in or import past years from old statements.
+- **Use my own amount** (House spreadsheet): lock any one cell to the amount it shows, so bank syncs and imports
+  for that bill and month stop changing it. The charges stay listed in the cell as "Not counted"; locked cells show a
+  padlock, and House totals, shares and "still owes" follow the typed amount. Untick to count the bank charges again.
 - **Holdings** from Plaid's investments product and SimpleFIN: Growth & returns now splits each account by what the
   brokerage says it holds (anything it doesn't describe shows as Unknown) and lists the top holdings with their gains.
 - **Saving rate** on Retirement: the share of income going into investments, against a goal (15% unless you change it).

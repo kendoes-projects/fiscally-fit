@@ -217,6 +217,15 @@ table.sheet td.cell { padding: 0 2px; }
 .bank-dot { position: absolute; left: 4px; top: 50%; width: 6px; height: 6px; margin-top: -3px; padding: 0; border: 0; border-radius: 3px; background: var(--blue); cursor: pointer; z-index: 1; }
 .bank-dot::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
 .bank-dot:hover { box-shadow: 0 0 0 4px rgba(0, 145, 255, 0.3); }
+/* a cell locked to "use my own amount": a small padlock drawn in CSS where the bank dot would be */
+.lock-mark { position: absolute; left: 3px; top: 50%; width: 8px; height: 6px; margin-top: -1px; padding: 0; border: 0;
+  border-radius: 1.5px; background: var(--orange); cursor: pointer; z-index: 1; }
+.lock-mark::before { content: ''; position: absolute; left: 1.5px; top: -4px; width: 5px; height: 5px;
+  border: 1.5px solid var(--orange); border-bottom: 0; border-radius: 3px 3px 0 0; box-sizing: border-box; }
+.lock-mark::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+.cell-input.locked { font-weight: 600; }
+.detail-item.not-counted { opacity: 0.55; }
+.detail-item.not-counted .detail-amt { text-decoration: line-through; }
 .calc-link { background: none; border: 0; padding: 4px 6px; margin: 0 -6px; border-radius: 6px; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
 .calc-link:hover { background: var(--fill); text-decoration: underline dotted; text-underline-offset: 3px; }
 .calc-link:focus-visible { outline: 2px solid var(--blue); }
