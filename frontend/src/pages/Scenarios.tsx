@@ -17,6 +17,11 @@ const blank = (kind: string): Item => ({ kind, label: '', amount: '', start: 0, 
 const last = <T,>(a: T[]) => a[a.length - 1]
 const mlab = (m: string | null) => m ? new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 1, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : 'not within this view'
 
+function Delta({ n, upIsGood = false }: { n: number; upIsGood?: boolean }) {
+  if (Math.round(n) === 0) return <span className="value">No change</span>
+  return <span className={`value ${n > 0 === upIsGood ? 'pos' : 'neg'}`}>{n > 0 ? '+' : '−'}{money0(Math.abs(n))}</span>
+}
+
 export default function Scenarios() {
   const [items, setItems] = useState<Item[]>([blank('extra_debt')])
   const [months, setMonths] = useState(24)
@@ -84,11 +89,11 @@ export default function Scenarios() {
       {res && (
         <>
           <div className="tiles">
-            <div className="glass tile"><span className="label">Cash in {months} mo</span><span className={`value ${res.difference.cash >= 0 ? 'pos' : 'neg'}`}>{res.difference.cash >= 0 ? '+' : '−'}{money0(Math.abs(res.difference.cash))}</span>
+            <div className="glass tile"><span className="label">Cash in {months} mo</span><Delta n={res.difference.cash} upIsGood />
               <span className="sub">{money0(last(res.scenario.series).cash)} vs {money0(last(res.as_is.series).cash)} as things are</span></div>
-            <div className="glass tile"><span className="label">Debt in {months} mo</span><span className={`value ${res.difference.debt <= 0 ? 'pos' : 'neg'}`}>{res.difference.debt <= 0 ? '−' : '+'}{money0(Math.abs(res.difference.debt))}</span>
+            <div className="glass tile"><span className="label">Debt in {months} mo</span><Delta n={res.difference.debt} />
               <span className="sub">{money0(last(res.scenario.series).debt)} vs {money0(last(res.as_is.series).debt)}</span></div>
-            <div className="glass tile"><span className="label">Interest</span><span className={`value ${res.difference.interest <= 0 ? 'pos' : 'neg'}`}>{res.difference.interest <= 0 ? '−' : '+'}{money0(Math.abs(res.difference.interest))}</span>
+            <div className="glass tile"><span className="label">Interest</span><Delta n={res.difference.interest} />
               <span className="sub">{money0(res.scenario.interest)} vs {money0(res.as_is.interest)}</span></div>
             <div className="glass tile"><span className="label">Debt-free</span><span className="value" style={{ fontSize: 20 }}>{mlab(res.scenario.debt_free)}</span>
               <span className="sub">as things are: {mlab(res.as_is.debt_free)}</span></div>

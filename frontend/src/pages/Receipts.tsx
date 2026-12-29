@@ -3,7 +3,7 @@ import { ChangeEvent, useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, ReceiptT, Tx } from '../api'
 import { useApp } from '../App'
-import { money, shortDate } from '../format'
+import { money, shortDate, when } from '../format'
 import { uploadReceipt } from '../images'
 
 interface Data { receipts: ReceiptT[]; requests: Tx[]; vision_model: string; hour: number }
@@ -183,7 +183,7 @@ function ReceiptCard({ r, onChange }: { r: ReceiptT; onChange: () => void }) {
           <a href={r.image_url} target="_blank" rel="noreferrer" className="item-photo"><img src={r.image_url} alt="Receipt" /></a>
           <div>
             <div style={{ fontWeight: 600 }}>{r.merchant ?? (r.note || 'Receipt')} {r.total !== null && <>· {money(r.total)}</>}</div>
-            <div className="small muted">{STATUS[r.status]}{r.date ? ` · ${shortDate(r.date)}` : ''}{r.uploaded_at ? ` · added ${new Date(r.uploaded_at).toLocaleDateString()}` : ''}</div>
+            <div className="small muted">{STATUS[r.status]}{r.date ? ` · ${shortDate(r.date)}` : ''}{r.uploaded_at ? ` · added ${when(r.uploaded_at)}` : ''}</div>
             {r.transaction ? <div className="small good">Matched to {r.transaction.payee} {money(r.transaction.amount)} on {shortDate(r.transaction.posted)}</div>
               : r.status === 'done' ? <div className="small up">No matching bank charge found yet</div> : null}
             {r.error && <div className="small error">{r.error}</div>}

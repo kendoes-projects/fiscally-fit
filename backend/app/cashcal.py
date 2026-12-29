@@ -124,6 +124,7 @@ def build(db: Session, book: str, account_id: int | None = None, today: date | N
     end = today + timedelta(days=days)
     hist = list(db.scalars(select(Transaction).where(
         Transaction.account_id == acct.id, Transaction.duplicate_of.is_(None), Transaction.pending.is_(False),
+        Transaction.parent_id.is_(None),  # a split charge left the account once, whole
         Transaction.posted >= today - timedelta(days=200)).order_by(Transaction.posted)))
     events: list[dict] = []
     recurring_ids: set[int] = set()

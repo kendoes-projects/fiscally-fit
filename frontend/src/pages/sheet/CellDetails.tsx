@@ -71,7 +71,7 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
   const person = ask.person
   const isShare = !!person && ask.kind === 'bill'
   const txs = (data?.transactions ?? []).filter((t) => !(ask.owes && person && t.contributor !== person))
-  const bank = txs.filter((t) => !t.manual).length
+  const bank = txs.filter((t) => !t.manual && !t.not_counted).length
   const typed = txs.filter((t) => t.manual).length
   const who = (c: string | null) => (c === 'a' ? people.a : c === 'b' ? people.b : 'Not tagged')
 
@@ -110,6 +110,7 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
                       </span>
                       {t.manual && <span className="tag">Typed in</span>}
                       {t.not_counted && <span className="tag">Not counted</span>}
+                      {t.pending && <span className="tag">Pending</span>}
                       {!t.manual && ask.key && (
                         <select className="small for-month" aria-label="Counts for month" value={here}
                           title={t.moved ? `Paid ${shortDate(t.posted)}, counted for ${monthName(here)}` : 'Which month this bill is for'}
@@ -143,7 +144,7 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
                 </span>
               </span>
               <strong className="num receipt-total">
-                {isShare && person ? money(shareTotal(txs, person))
+                {isShare && person ? money(shareTotal(txs.filter((t) => !t.not_counted), person))
                   : ask.owes ? money(cents(txs.reduce((n, t) => n + t.amount, 0))) : money(data.total)}
               </strong>
             </div>

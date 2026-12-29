@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 from . import settings_store
 from .access import account_clause
 from .models import Account, Transaction
-from .stats import add_months, book_transactions, classify
+from .stats import add_months, book_transactions, classify, month_for
 
 log = logging.getLogger(__name__)
 MAX_MONTHS = 48
@@ -62,13 +62,14 @@ def load(db: Session, book: str, today: date):
     income: dict[tuple, float] = defaultdict(float)
     for t in book_transactions(db, book, first, add_months(this_month, 1)):
         kind = classify(t, book)
-        k = _mk(t.posted)
+        k = _mk(month_for(t, book))
         if kind == "expense":
             name = t.category.name if t.category else "Uncategorized"
             colors[name] = t.category.color if t.category else "#8E8E93"
             cats[name][k] += float(-t.amount)
-            daily[name][k][t.posted.day] += float(-t.amount)
-            daily["__all__"][k][t.posted.day] += float(-t.amount)
+            day = t.posted.day if _mk(t.posted) == k else 31  # paid after the month it's for
+            daily[name][k][day] += float(-t.amount)
+            daily["__all__"][k][day] += float(-t.amount)
         elif kind == "income":
             income[k] += float(t.amount)
     seen = sorted({m for v in cats.values() for m in v} | set(income))

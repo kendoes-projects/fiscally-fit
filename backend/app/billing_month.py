@@ -43,9 +43,9 @@ def locked_out(db: Session, txs: list[Transaction]) -> set[int]:
 
 def house_txs(db: Session, start: date, end: date, extra=(), keep_locked: bool = False) -> list[Transaction]:
     """House transactions that belong to months start..end (end exclusive), by the month they're for.
-    Charges in a locked spreadsheet cell are left out unless keep_locked."""
+    Purchases the bank still has pending count too. Charges in a locked spreadsheet cell are left out unless keep_locked."""
     rows = db.scalars(select(Transaction).join(Account).where(
-        Account.book == "house", Account.hidden.is_(False), Transaction.pending.is_(False),
+        Account.book == "house", Account.hidden.is_(False),
         Transaction.duplicate_of.is_(None), Transaction.has_parts.isnot(True), Transaction.posted >= start - timedelta(days=45),
         Transaction.posted < end + timedelta(days=45), *extra))
     txs = [t for t in rows if start <= month_of(t) < end]

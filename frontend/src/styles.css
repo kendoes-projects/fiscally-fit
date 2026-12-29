@@ -139,7 +139,10 @@ h2 { font-size: 16px; font-weight: 600; margin: 0; }
 .row > .wide { flex: 2 1 480px; }
 
 .legend { display: flex; flex-direction: column; gap: 9px; font-size: 14px; flex: 1 1 160px; }
-.legend div { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; }
+.legend div { display: flex; justify-content: space-between; gap: 10px; }
+.legend .pick { cursor: pointer; }
+.legend div > span:first-child { display: flex; align-items: baseline; min-width: 0; }
+.legend .dot { flex: none; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
 
 .list { display: flex; flex-direction: column; }
@@ -208,8 +211,9 @@ img.art { display: block; max-width: 100%; height: auto; user-select: none; poin
 /* Spreadsheet page */
 table.sheet th, table.sheet td { padding: 0 6px; height: 40px; }
 table.sheet th { padding: 10px 8px; }
-table.sheet .sticky { position: sticky; left: 0; background: var(--sheet-sticky, #1c1c1e); box-shadow: 1px 0 0 var(--hairline); z-index: 1; padding-left: 16px; min-width: 190px; }
+table.sheet .sticky { position: sticky; left: 0; background: var(--sheet-sticky, #1c1c1e); box-shadow: 1px 0 0 var(--hairline); z-index: 2; padding-left: 16px; min-width: 190px; }  /* above the cells' dots and padlocks */
 table.sheet td.cell { padding: 0 2px; }
+table.sheet td.cell .calc-link { margin: 0 3px; }  /* lines up with the numbers in the boxes */
 .cell-input { width: 92px; min-height: 34px; padding: 4px 8px; text-align: right; background: transparent; border: 1px solid transparent; border-radius: 8px; font-variant-numeric: tabular-nums; }
 .cell-input:hover { background: var(--fill); }
 .cell-input:focus { background: var(--fill); border-color: var(--blue); }
@@ -668,6 +672,7 @@ details.sub-card[open] { gap: 14px; }
 .odd-row .btn { width: auto; }
 .scen-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .scen-row select, .scen-row .btn { width: auto; }
+.scen-row label.field { flex-direction: row; align-items: center; }
 .split-box { margin: 0 14px 10px 60px; padding: 10px 12px; border-radius: 12px; background: rgba(127,127,127,.08); display: flex; flex-direction: column; gap: 6px; }
 .split-line select { width: auto; }
 .split-box .btn { width: auto; }

@@ -70,7 +70,7 @@ def test_jobs_run_and_are_logged(client, db):
     assert r["ok"], r["error"]
     assert db.scalar(select(func.count(JobRun.id))) == before + 1
     jobs = {j["name"]: j for j in client.get("/api/system/jobs").json()["jobs"]}
-    assert set(jobs) == {"sync", "sync_retry", "tick"} and jobs["tick"]["runs"]
+    assert set(jobs) == {"sync", "plaid", "sync_retry", "tick"} and jobs["tick"]["runs"]
     assert client.post("/api/system/jobs/nope/run").status_code == 404
     assert scheduler.run("sync_retry")["ok"]
 

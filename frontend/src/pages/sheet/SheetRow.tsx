@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useState } from 'react'
+import { KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { money, MONTHS } from '../../format'
 import { Cell, Row, fmt } from './shared'
 
@@ -37,7 +37,9 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
   const [focused, setFocused] = useState(false)
   useEffect(() => { if (!focused) setText(shown) }, [shown, focused])
 
+  const before = useRef('')  // what the box said when you clicked in
   const commit = async () => {
+    if (text === before.current) return setText(shown)  // nothing typed: a bank charge that came in meanwhile stays
     const ok = await onCommit(text)
     if (!ok) setText(shown)
   }
@@ -49,7 +51,7 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
       e.preventDefault()
       moveFocus(e.currentTarget, e.shiftKey ? -1 : 1)
     } else if (e.key === 'Escape') {
-      setText(shown)
+      before.current = text  // leaving the cell now counts as nothing typed
       e.currentTarget.blur()
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
@@ -67,7 +69,7 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
         aria-label={`${label}: locked to your own amount`} />}
       <input className={`cell-input${cell?.locked ? ' locked' : ''}`} inputMode="decimal" aria-label={label} data-r={r} data-c={c} value={text}
         placeholder="–"
-        onFocus={(e) => { setFocused(true); setText(cell ? String(cell.total) : ''); setTimeout(() => e.target.select(), 0) }}
+        onFocus={(e) => { setFocused(true); before.current = cell ? String(cell.total) : ''; setText(before.current); setTimeout(() => e.target.select(), 0) }}
         onBlur={() => { setFocused(false); commit() }}
         onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
     </span>

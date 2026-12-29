@@ -9,6 +9,11 @@
 - **Use my own amount** (House spreadsheet): lock any one cell to the amount it shows, so bank syncs and imports
   for that bill and month stop changing it. The charges stay listed in the cell as "Not counted"; locked cells show a
   padlock, and House totals, shares and "still owes" follow the typed amount. Untick to count the bank charges again.
+- **House numbers agree everywhere.** The dashboard, Settle up & bills (including the year table and averages), budgets,
+  your share in Personal budgets, cash flow, statement and forecast now count the same charges as the Spreadsheet: by the
+  month each bill is for, leaving out bank charges in cells set to "Use my own amount".
+- **New purchases show up right away on House**: pending charges count as soon as the bank reports them, open pages refresh
+  every minute and when you come back to them, and Plaid is checked every 3 hours instead of once a day.
 - **Holdings** from Plaid's investments product and SimpleFIN: Growth & returns now splits each account by what the
   brokerage says it holds (anything it doesn't describe shows as Unknown) and lists the top holdings with their gains.
 - **Saving rate** on Retirement: the share of income going into investments, against a goal (15% unless you change it).
@@ -16,6 +21,14 @@
 - Fixes: a charge moved to House could come back on the Personal side (and count twice) after a CSV re-import, a bank
   sync, a switch to Plaid, Erase imported history or Start fresh; replaying an old sign-in cookie could reset the
   5-try PIN limit.
+- Fixes: a bill whose payee the bank spells differently from month to month (rent, for one) is one monthly bill again, so
+  the cash forecast expects it, and split charges aren't counted twice there (or in set-asides, the car page and card borrowing); a charge moved between Personal and House while
+  pending now posts, changes or disappears along with the original; the month picked for a pending charge survives posting;
+  Duplicates no longer flags cells set to "Use my own amount"; cash flow matches the dashboard when a category nets a refund;
+  Escape in a spreadsheet cell cancels; net worth's last point equals the total; goal dates no longer show a month early.
+- Looks: spreadsheet dots and padlocks stay under the bill names when scrolling, and it opens on this month; wide tables and
+  cash flow scroll on phones instead of stretching the page; hidden accounts left out of the account cards; one date style;
+  a note in the menu when a bank needs you to sign in again.
 - Settings search, a welcome tour, CSV budget plans (with a template, or start by hand), Undo in Review.
 - Fixes: dates on Windows, backups no longer report success when the dump failed, `BIND` setting.
 

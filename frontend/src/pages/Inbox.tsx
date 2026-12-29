@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, InboxItem } from '../api'
 import { useApp } from '../App'
+import { when } from '../format'
 
 export default function Inbox() {
   const { reloadInbox } = useApp()
@@ -24,7 +25,7 @@ export default function Inbox() {
             <div className="who">
               <div className="name">{n.title}</div>
               <div className="raw" style={{ whiteSpace: 'pre-wrap' }}>{n.body}</div>
-              <div className="small muted">{n.created_at ? new Date(n.created_at).toLocaleString() : ''}</div>
+              <div className="small muted">{n.created_at ? when(n.created_at) : ''}</div>
             </div>
             {n.link && <Link className="btn plain small" style={{ display: 'grid', placeItems: 'center' }} to={n.link}>Open</Link>}
           </div>

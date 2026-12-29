@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Account, api, GoalT } from '../api'
-import { money0 } from '../format'
+import { money0, parseIso } from '../format'
 
 const STATUS: Record<string, [string, string]> = {
   on_track: ['On track', 'good'], behind: ['Behind', 'up'], done: ['Reached', 'good'],
@@ -24,7 +24,8 @@ export default function Goals() {
       {adding && <GoalForm onDone={() => { setAdding(false); load() }} />}
       {g && (
         <div className="small muted">
-          {g.monthly_savings !== null ? `Based on your forecast you're putting away about ${money0(g.monthly_savings)} a month.` : 'Once a few months of paychecks are categorized, goals will show whether you are on track.'}
+          {g.monthly_savings !== null ? (g.monthly_savings >= 0 ? `Based on your forecast you're putting away about ${money0(g.monthly_savings)} a month.`
+            : `Based on your forecast you're spending about ${money0(-g.monthly_savings)} a month more than you bring in, so there's nothing left over for goals yet.`) : 'Once a few months of paychecks are categorized, goals will show whether you are on track.'}
         </div>
       )}
       <div className="item-grid wide">
@@ -34,7 +35,7 @@ export default function Goals() {
             <div style={{ fontSize: 24, fontWeight: 700 }}>{money0(x.current)} <span className="muted small">of {money0(x.target)}</span></div>
             <div className="bar"><div style={{ width: `${x.pct}%`, background: x.status === 'behind' ? 'var(--orange)' : 'var(--green)' }} /></div>
             <div className="small muted">
-              {x.target_date ? `By ${new Date(x.target_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} · save ${money0(x.needed_per_month)}/month` : 'No target date'}
+              {x.target_date ? `By ${parseIso(x.target_date).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} · save ${money0(x.needed_per_month)}/month` : 'No target date'}
               {x.eta ? ` · at your pace: ${x.eta}` : ''}{x.account ? ` · tracks ${x.account}` : ''}
             </div>
             <div className="form">{!x.account && <SavedInput goal={x} onDone={load} />}<button className="btn danger small" onClick={() => remove(x.id)}>Delete</button></div>

@@ -16,6 +16,8 @@ _NOISE = [
 
 def clean_payee(description: str) -> str:
     text = (description or "").upper()
+    ach = re.match(r"ORIG CO NAME:\s*(.+?)\s+CO ENTRY DESCR", text)  # Chase's bank-transfer lines: keep just the company
+    text = ach.group(1) if ach else text.removeprefix("ORIG CO NAME:")
     for pat in _NOISE:
         text = re.sub(pat, " ", text)
     text = re.sub(r"[^A-Z0-9&'.\- ]", " ", text)

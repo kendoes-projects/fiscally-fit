@@ -16,7 +16,7 @@ from statistics import mean, median, pstdev
 from sqlalchemy.orm import Session
 
 from .house import _shares, people, split_cost
-from .stats import add_months, book_transactions, classify
+from .stats import add_months, book_transactions, classify, month_for
 
 ZERO = Decimal("0")
 
@@ -33,7 +33,7 @@ def _history(db: Session, book: str, first: date, end: date):
     person_part: dict[str, dict[str, float]] = defaultdict(lambda: {"shared": 0.0, "a": 0.0, "b": 0.0})
     for t in book_transactions(db, book, first, end):
         kind = classify(t, book)
-        k = _month_key(t.posted)
+        k = _month_key(month_for(t, book))
         if kind == "expense":
             name = t.category.name if t.category else "Uncategorized"
             colors[name] = t.category.color if t.category else "#8E8E93"

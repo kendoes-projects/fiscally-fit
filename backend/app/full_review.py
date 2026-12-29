@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from . import ai, settings_store
 from .access import category_clause, owner
 from .models import Account, Category, Transaction
-from .stats import add_months, book_transactions, classify
+from .stats import add_months, book_transactions, classify, month_for
 
 MAX_PAYEES = 120
 MAX_MIXED = 80
@@ -41,7 +41,7 @@ def digest(db: Session, start: date | None, end: date, book: str = "personal") -
     src_months: dict[str, set] = defaultdict(set)
     uncategorized = 0
     for t in txs:
-        m = t.posted.strftime("%Y-%m")
+        m = month_for(t, book).strftime("%Y-%m")
         kind = classify(t, book)
         sources[t.source or "manual"] += 1
         src_months[t.source or "manual"].add(m)

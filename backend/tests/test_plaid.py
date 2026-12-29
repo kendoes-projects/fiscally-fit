@@ -88,6 +88,7 @@ def test_plaid_end_to_end(client, db, fake):
     assert float(t1.amount) == -12.34 and t1.source == "plaid" and t1.payee == "Corner Coffee"
     pend = db.scalar(select(Transaction).where(Transaction.simplefin_id == "plaid:t2"))
     pend.notes = "gas for trip"
+    pend.for_month = T.replace(day=1)
     db.commit()
     fake.round = 2
     client.post("/api/sync")
@@ -95,12 +96,15 @@ def test_plaid_end_to_end(client, db, fake):
     assert db.scalar(select(Transaction).where(Transaction.simplefin_id == "plaid:t2")) is None
     posted = db.scalar(select(Transaction).where(Transaction.simplefin_id == "plaid:t2p"))
     assert posted.notes == "gas for trip" and not posted.pending
+    assert posted.for_month == T.replace(day=1)  # the month you picked while it was pending
     assert float(db.scalar(select(Transaction).where(Transaction.simplefin_id == "plaid:t1")).amount) == -13.34
     assert client.delete(f"/api/transactions/{posted.id}").status_code == 400  # bank rows can't be deleted
     fake.round = 3
     iid = client.get("/api/plaid").json()["items"][0]["id"]
     assert client.post(f"/api/plaid/items/{iid}/sync").json().get("needs_login")
     assert client.get("/api/plaid").json()["items"][0]["status"] == "needs_login"
+    st = client.get("/api/simplefin/status").json()
+    assert st["needs_login"] == ["Test Bank"] and st["updated_at"]
     assert client.post("/api/plaid/link-token", params={"item_id": iid}).json()["link_token"] == "link-x"
     fake.round = 2
     assert client.post(f"/api/plaid/items/{iid}/reconnected").json()["ok"]

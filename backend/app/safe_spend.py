@@ -6,7 +6,7 @@ paychecks, bills, card payments and your usual everyday spending. So this is mon
 
     safe = max(0, lowest projected balance before the paycheck - low-balance line - set-aside hold)
 
-It's a guide, not your bank's available balance: bank data arrives once a day, card purchases you make now are
+It's a guide, not your bank's available balance: bank data arrives a few times a day at most, card purchases you make now are
 paid later, and estimated card payments can be off."""
 from datetime import date, timedelta
 

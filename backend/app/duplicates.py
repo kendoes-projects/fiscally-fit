@@ -107,6 +107,10 @@ def find_duplicates(db: Session, book: str) -> list[dict]:
     txs = list(db.scalars(select(Transaction).join(Account).where(
         account_clause(Account, book), Account.hidden.is_(False), Transaction.pending.is_(False),
         Transaction.duplicate_of.is_(None))))
+    if book == "house":  # in a cell set to "use my own amount" the bank's charge isn't counted, so nothing is doubled
+        from .billing_month import locked_out
+        out_ids = locked_out(db, txs)
+        txs = [t for t in txs if t.id not in out_ids]
     decided = {(min(d.tx_a, d.tx_b), max(d.tx_a, d.tx_b)) for d in db.scalars(select(DuplicateDecision))}
     src = {t.id: _source(t, ledger.id) for t in txs}
     found: dict[tuple[int, int], dict] = {}

@@ -20,6 +20,7 @@ export default function Duplicates() {
   }, [book, reloadDupes])
   useEffect(load, [load])
 
+  const likely = pairs?.filter((p) => p.confidence === 'likely').length ?? 0
   const hide = async (hideId: number, keepId: number) => {
     await api.post('/api/duplicates/hide', { hide_id: hideId, keep_id: keepId })
     load()
@@ -48,7 +49,7 @@ export default function Duplicates() {
       <div className="toolbar">
         <h1>Duplicates</h1>
         <div className="seg">
-          <button className={tab === 'review' ? 'on' : ''} onClick={() => setTab('review')}>To review{pairs ? ` (${pairs.length})` : ''}</button>
+          <button className={tab === 'review' ? 'on' : ''} onClick={() => setTab('review')}>To review{pairs && pairs.length > 0 ? ` (${likely} likely, ${pairs.length - likely} possible)` : ''}</button>
           <button className={tab === 'hidden' ? 'on' : ''} onClick={() => setTab('hidden')}>Hidden ({hidden.length})</button>
         </div>
       </div>

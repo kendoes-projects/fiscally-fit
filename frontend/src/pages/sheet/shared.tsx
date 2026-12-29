@@ -16,7 +16,7 @@ export interface DetailTx {
   id: number; posted: string; amount: number; payee: string; description: string; account: string
   category: string | null; row: string; kind: 'bill' | 'contribution'; split: string | null
   split_code: string | null; split_a_pct: number | null; contributor: string | null; manual: boolean
-  posted_month?: string; for_month?: string | null; moved?: boolean; not_counted?: boolean
+  posted_month?: string; for_month?: string | null; moved?: boolean; not_counted?: boolean; pending?: boolean
 }
 
 export interface Detail {

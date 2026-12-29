@@ -99,6 +99,7 @@ def build(db: Session, months_back: int = 12, today: date | None = None) -> dict
         apr = float(a.interest_rate) if a.interest_rate is not None else None
         txs = list(db.scalars(select(Transaction).where(Transaction.account_id == a.id, Transaction.pending.is_(False),
                                                         Transaction.duplicate_of.is_(None),
+                                                        Transaction.parent_id.is_(None),  # a split charge is one charge on the card
                                                         Transaction.posted >= months[0], Transaction.posted <= today)))
         rows = []
         for i, m in enumerate(months):

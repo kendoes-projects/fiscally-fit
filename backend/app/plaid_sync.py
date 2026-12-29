@@ -284,6 +284,8 @@ def sync_item(db: Session, item: PlaidItem, client=None) -> dict:
         except Exception:  # noqa: BLE001
             log.exception("House rules after Plaid sync failed")
         db.commit()
+        from .move_house import settle_moved
+        settle_moved(db)
         return {"ok": True, "counts": counts}
     except PlaidError as exc:
         db.rollback()
@@ -321,7 +323,7 @@ def _apply(db: Session, by_id: dict, added: list, modified: list, removed: list,
         old = olds.get("plaid:" + (t.get("pending_transaction_id") or "")) if t.get("pending_transaction_id") else None
         if old is not None:
             for f in ("category_id", "category_manual", "cat_source", "cat_confidence", "notes", "split", "split_a_pct",
-                      "contributor", "reviewed", "moved_to", "asset_id"):
+                      "contributor", "reviewed", "moved_to", "asset_id", "for_month"):
                 setattr(tx, f, getattr(old, f))
             if old.moved_to:  # moved to House while pending: stay hidden here, or it counts on both sides
                 tx.duplicate_of = old.duplicate_of

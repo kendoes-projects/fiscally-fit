@@ -33,6 +33,7 @@ def _spent(db: Session, s: SetAside, since: date, until: date | None = None) -> 
         return Decimal(0)
     q = select(func.coalesce(func.sum(Transaction.amount), 0)).join(Account).where(
         account_clause(Account, s.book), Transaction.category_id == s.category_id, Transaction.duplicate_of.is_(None),
+        Transaction.has_parts.isnot(True),  # a split charge counts through its parts
         Transaction.posted >= since)
     if until:
         q = q.where(Transaction.posted < until)

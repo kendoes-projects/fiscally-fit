@@ -41,13 +41,13 @@ export default function CashFlow() {
           <div className="glass tile"><div className="label">{book === 'house' ? 'Paid in' : 'Income'}</div><div className="value good">{money0(data.income)}</div></div>
           <div className="glass tile"><div className="label">Spending</div><div className="value up">{money0(data.spending)}</div></div>
           <div className="glass tile"><div className="label">{data.saved >= 0 ? 'Left over' : 'Short'}</div><div className="value">{money0(Math.abs(data.saved))}</div></div>
-          <div className="glass tile"><div className="label">Savings rate</div><div className="value">{data.savings_rate == null ? '—' : `${data.savings_rate}%`}</div></div>
+          {book === 'personal' && <div className="glass tile"><div className="label">Savings rate</div><div className="value">{data.savings_rate == null ? '—' : `${data.savings_rate}%`}</div></div>}
         </div>
       )}
       <section className="glass card">
         {data && data.links.length === 0 && <div className="empty">No money in or out in this period yet.</div>}
         {data && data.links.length > 0 && (
-          <div style={{ width: '100%', height }}>
+          <div className="table-scroll"><div style={{ width: '100%', minWidth: 720, height }}>
             <ResponsiveContainer>
               <Sankey data={{ nodes: data.nodes, links: data.links }} nodePadding={40} nodeWidth={12} iterations={64}
                 margin={{ top: 10, right: 190, bottom: 10, left: 10 }} sort={false}
@@ -56,7 +56,7 @@ export default function CashFlow() {
                 <Tooltip formatter={(v: number) => money(v)} contentStyle={{ background: 'rgba(28,28,32,.92)', border: 'none', borderRadius: 12 }} />
               </Sankey>
             </ResponsiveContainer>
-          </div>
+          </div></div>
         )}
         <div className="small muted">Spending is grouped by category group. Change a category's group in Rules &amp; categories.</div>
       </section>

@@ -23,6 +23,14 @@ VARIABLE = {"Groceries", "Dining", "Gas & auto", "Shopping", "Food", "House supp
 
 
 def _norm(text: str) -> str:
+    """The payee without punctuation, "&" vs "and", or company endings, so one biller is one group."""
+    t = re.sub(r"[^a-z ]", " ", (text or "").lower().replace("&", " and ").removeprefix("orig co name"))
+    t = re.sub(r"\b(inc|llc|ltd|corp|co)\b", " ", t)
+    return " ".join(w for w in t.split() if len(w) > 1)[:60] or (text or "").lower()[:60]
+
+
+def _norm_v1(text: str) -> str:
+    """How _norm worked before spellings were merged: names and labels saved back then are stored under these keys."""
     t = re.sub(r"[^a-z ]", " ", (text or "").lower())
     return " ".join(w for w in t.split() if len(w) > 1)[:60] or (text or "").lower()[:60]
 
@@ -56,7 +64,11 @@ def detect(db: Session, book: str | None = None, today: date | None = None) -> l
         Transaction.posted >= today - timedelta(days=420)))
     overrides = {o.key: o for o in db.scalars(select(RecurringOverride))}
     groups: dict[str, list[Transaction]] = defaultdict(list)
+    part_cats: dict[int, set[int | None]] = defaultdict(set)
     for t in db.scalars(q):
+        if t.parent_id:  # part of a split charge: the bank takes the whole charge once
+            part_cats[t.parent_id].add(t.category_id)
+            continue
         if t.account_id == ledger.id and t.source in LEDGER_SOURCES:
             if not t.category_id or t.amount == 0:
                 continue
@@ -89,8 +101,6 @@ def detect(db: Session, book: str | None = None, today: date | None = None) -> l
         if steady < 0.6:
             continue
         last = txs[-1]
-        if "|sheet|" not in key and last.category and last.category.name in VARIABLE and key not in overrides:
-            continue
         nxt = _next_date(last.posted, name_f, g)
         ended = (today - last.posted).days > g * 1.6
         recent = [-t.amount for t in txs[-3:]]
@@ -98,14 +108,19 @@ def detect(db: Session, book: str | None = None, today: date | None = None) -> l
         prev_amt = -txs[-2].amount if len(txs) >= 2 else None
         cat = last.category.name if last.category else None
         ov = overrides.get(key)
+        if "|sheet|" not in key:
+            who = key.split("|", 1)[0]
+            ov = ov or next((overrides[k] for k in {f"{who}|{_norm_v1(t.payee or t.description)}" for t in txs} if k in overrides), None)
         if ov and ov.label == "ignore":
+            continue
+        if "|sheet|" not in key and last.category and last.category.name in VARIABLE and ov is None:
             continue
         constant = max(amounts) - min(amounts) <= med * Decimal("0.02")
         kind = ov.label if ov and ov.label in ("bill", "subscription") else (
             "subscription" if (cat in SUB_CATEGORIES or (constant and med < 100 and "|sheet|" not in key)) else "bill")
         source = "spreadsheet" if "|sheet|" in key else ("manual" if last.source == "manual" else "bank")
-        if source == "bank" and last.category_id:
-            bank_categories.add((last.account.book, last.category_id))
+        if source == "bank":
+            bank_categories |= {(last.account.book, c) for c in part_cats.get(last.id) or {last.category_id} if c}
         if ov and ov.name:
             name = ov.name
         elif source == "spreadsheet":

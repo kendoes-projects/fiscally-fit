@@ -8,7 +8,7 @@ from statistics import median
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .access import account_clause
+from .access import account_clause, has_house
 from .models import Account, BalanceSnapshot, Transaction
 
 ZERO = Decimal("0")
@@ -37,11 +37,32 @@ def period_bounds(period: str, anchor: date) -> tuple[date, date]:
 
 
 def book_transactions(db: Session, book: str, start: date, end: date) -> list[Transaction]:
+    """What counts from start to end (exclusive). House over whole months goes by the month each bill is for, like the
+    spreadsheet, so every House page adds up the same; other House ranges go by the day it was paid. House counts
+    pending purchases, Personal waits until they post."""
+    if book == "house":
+        from .billing_month import house_txs, locked_out
+        if not has_house():
+            return []
+        if start.day == end.day == 1:
+            return house_txs(db, start, end)
     q = (select(Transaction).join(Account)
-         .where(account_clause(Account, book), Account.hidden.is_(False), Transaction.pending.is_(False), Transaction.duplicate_of.is_(None),
+         .where(account_clause(Account, book), Account.hidden.is_(False), Transaction.duplicate_of.is_(None),
                 Transaction.has_parts.isnot(True),  # a split charge counts through its parts
                 Transaction.posted >= start, Transaction.posted < end))
-    return list(db.scalars(q))
+    if book != "house":
+        return list(db.scalars(q.where(Transaction.pending.is_(False))))
+    txs = list(db.scalars(q))
+    out = locked_out(db, txs)
+    return [t for t in txs if t.id not in out]
+
+
+def month_for(tx: Transaction, book: str) -> date:
+    """The month (its first day) a transaction counts in."""
+    if book == "house":
+        from .billing_month import month_of
+        return month_of(tx)
+    return tx.posted.replace(day=1)
 
 
 def classify(tx: Transaction, book: str) -> str:
@@ -53,8 +74,9 @@ def classify(tx: Transaction, book: str) -> str:
     return "income" if book == "personal" else "contribution"
 
 
-def summarize(db: Session, book: str, start: date, end: date) -> dict:
-    txs = book_transactions(db, book, start, end)
+def summarize(db: Session, book: str, start: date, end: date, until: date | None = None) -> dict:
+    """until: only what was paid before that day (to compare with the same point last time)."""
+    txs = [t for t in book_transactions(db, book, start, end) if until is None or t.posted < until]
     spend = income = ZERO
     by_cat: dict[str, dict] = {}
     merchants: dict[str, Decimal] = defaultdict(lambda: ZERO)
@@ -112,7 +134,7 @@ def period_stats(db: Session, book: str, period: str, anchor: date) -> dict:
     today = date.today()
     if start <= today < end:  # period still running: also compare with the same point last time (fair mid-month)
         cut = min(pstart + (today - start) + timedelta(days=1), pend)
-        cur["previous"]["to_date"] = summarize(db, book, pstart, cut)["spending"]
+        cur["previous"]["to_date"] = summarize(db, book, pstart, pend, until=cut)["spending"]
     cur["period"] = period
     if book == "personal":
         first = add_months(anchor.replace(day=1), -5)
@@ -192,6 +214,8 @@ def net_worth(db: Session, months: int = 12) -> dict:
             if latest is not None:
                 value += account_value(a.type, latest.balance)
                 has = True
+        if point_day == today:  # today is the total itself, including accounts without a saved balance history
+            value, has = total, bool(accts)
         points.append({"label": point_day.strftime("%b %Y"), "date": point_day.isoformat(),
                        "value": f(value) if has else None})
     return {"total": f(total), **{k: f(v) for k, v in groups.items()}, "series": points}

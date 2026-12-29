@@ -1,8 +1,9 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react'
+import { FormEvent, useCallback, useState } from 'react'
 import { api, HouseMonth, HouseYear } from '../api'
 import { useApp } from '../App'
 import { Trend } from '../components/Charts'
 import { money, MONTHS } from '../format'
+import { useLive } from '../live'
 
 interface Preview {
   months: { month: string; total: number; share_a: number; share_b: number; credit_a: number; credit_b: number }[]
@@ -17,11 +18,11 @@ export default function House() {
   const [year, setYear] = useState<HouseYear | null>(null)
   const [trendCat, setTrendCat] = useState('Electric')
 
-  const load = useCallback(() => {
-    api.get<HouseMonth>('/api/house/month', { year: ym.y, month: ym.m }).then(setMonth)
-    api.get<HouseYear>('/api/house/year', { year: ym.y }).then(setYear)
+  const load = useCallback((background = false) => {
+    api.get<HouseMonth>('/api/house/month', { year: ym.y, month: ym.m }, background).then(setMonth).catch(() => {})
+    api.get<HouseYear>('/api/house/year', { year: ym.y }, background).then(setYear).catch(() => {})
   }, [ym])
-  useEffect(load, [load])
+  useLive(load)
 
   const move = (d: number) => {
     const date = new Date(ym.y, ym.m - 1 + d, 1)

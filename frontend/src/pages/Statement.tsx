@@ -103,7 +103,7 @@ function PersonalView({ d }: { d: Personal }) {
 
       <section className="glass card">
         <h2>Spending by category</h2>
-        <table className="table statement-table">
+        <div className="table-scroll"><table className="table statement-table">
           <thead><tr><th>Category</th><th className="num">{d.label.split(' ')[0]}</th><th className="num">Last month</th><th className="num">Usual</th><th className="num">vs usual</th></tr></thead>
           <tbody>
             {d.categories.map((c) => (
@@ -112,7 +112,7 @@ function PersonalView({ d }: { d: Personal }) {
                 <td className={`num small ${c.usual && c.amount > c.usual * 1.15 ? 'neg' : c.usual && c.amount < c.usual * 0.85 ? 'pos' : 'muted'}`}>{delta(c.amount, c.usual) ?? 'new'}</td></tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {d.uncategorized > 0 && <div className="small warn-text no-print">{d.uncategorized} transactions still need a category. <Link to="/review">Review</Link></div>}
       </section>
 
@@ -181,12 +181,12 @@ function HouseView({ d }: { d: HouseS }) {
       {d.double_count_findings > 0 && <div className="glass banner warn no-print"><span>The double-count check found {d.double_count_findings} thing{d.double_count_findings === 1 ? '' : 's'} to look at this month.</span><Link className="btn plain" to="/sheet">Spreadsheet</Link></div>}
       <section className="glass card">
         <h2>Bills</h2>
-        <table className="table statement-table">
+        <div className="table-scroll"><table className="table statement-table">
           <thead><tr><th>Bill</th><th>Split</th><th className="num">Amount</th><th className="num">Year average</th></tr></thead>
           <tbody>{s.bills.map((b) => (
             <tr key={b.category + b.split}><td>{b.category}</td><td className="muted small">{b.split}</td><td className="num">{money(b.amount)}</td>
               <td className="num muted">{b.year_avg ? money0(b.year_avg) : '—'}</td></tr>))}</tbody>
-        </table>
+        </table></div>
       </section>
     </div>
   )

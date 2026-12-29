@@ -1,35 +1,39 @@
 import json
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import config, settings_store, simplefin, sync
-from ..access import personal_clause
+from ..access import owner, personal_clause
 from ..db import get_db
-from ..models import Account
+from ..models import Account, PlaidItem
 from .deps import current_user
 from .schemas import TokenBody
 
 log = logging.getLogger("finance")
 router = APIRouter()
 
-def _plaid_has(db):
-    from .. import plaid_sync
-    return plaid_sync.has_items(db)
+def _plaid(db) -> list[PlaidItem]:
+    return list(db.scalars(select(PlaidItem).where(PlaidItem.owner_id == owner(), PlaidItem.status != "removed")))
 
 # simplefin
 @router.get("/api/simplefin/status")
 def sf_status(db: Session = Depends(get_db), _=Depends(current_user)):
-    status = settings_store.get(db, "last_sync_status")
+    status, last = settings_store.get(db, "last_sync_status"), settings_store.get(db, "last_sync_at")
+    items = _plaid(db)
+    times = [datetime.fromisoformat(last)] if last else []
+    times += [i.last_sync.replace(tzinfo=UTC) for i in items if i.last_sync]
     return {"connected": bool(settings_store.get(db, sync.ACCESS_KEY)),
-            "last_sync_at": settings_store.get(db, "last_sync_at"),
+            "last_sync_at": last, "updated_at": max(times).isoformat() if times else None,  # SimpleFIN / either feed
+            "needs_login": [i.institution or "A bank" for i in items if i.status == "needs_login"],
             "last_status": json.loads(status) if status else None,
             "sync_time": f"{config.SYNC_HOUR:02d}:{config.SYNC_MINUTE:02d}",
             "unassigned_accounts": db.scalar(select(func.count(Account.id)).where(
                 Account.book.is_(None), Account.hidden.is_(False), personal_clause(Account.owner_id))),
-            "plaid": _plaid_has(db)}
+            "plaid": bool(items)}
 
 @router.post("/api/simplefin/connect")
 def sf_connect(body: TokenBody, db: Session = Depends(get_db), _=Depends(current_user)):

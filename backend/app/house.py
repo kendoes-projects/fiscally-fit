@@ -6,7 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy.orm import Session
 
 from . import config
-from .stats import add_months, book_transactions, classify, f
+from .stats import add_months, classify, f
 
 ZERO = Decimal("0")
 CENT = Decimal("0.01")
@@ -107,7 +107,8 @@ def category_averages(db: Session, year: int) -> dict[str, float]:
 
 
 def year_table(db: Session, year: int) -> dict:
-    txs = book_transactions(db, "house", date(year, 1, 1), date(year + 1, 1, 1))
+    from .billing_month import house_txs, month_of
+    txs = house_txs(db, date(year, 1, 1), date(year + 1, 1, 1))
     grid: dict[str, dict[int, Decimal]] = defaultdict(dict)
     colors = {}
     month_parts: dict[int, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO, ZERO])
@@ -117,9 +118,10 @@ def year_table(db: Session, year: int) -> dict:
         name = tx.category.name if tx.category else "Uncategorized"
         colors[name] = tx.category.color if tx.category else "#8E8E93"
         cost = -tx.amount
-        grid[name][tx.posted.month] = grid[name].get(tx.posted.month, ZERO) + cost
+        month = month_of(tx).month
+        grid[name][month] = grid[name].get(month, ZERO) + cost
         s, a, b = split_cost(cost, tx.split, tx.split_a_pct)
-        parts = month_parts[tx.posted.month]
+        parts = month_parts[month]
         parts[0] += s
         parts[1] += a
         parts[2] += b

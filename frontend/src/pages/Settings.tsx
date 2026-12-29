@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { themeClass, useApp } from '../App'
+import { when } from '../format'
 import PlaidSection from '../components/PlaidSection'
 import PrivacySection from '../components/PrivacySection'
 import SecuritySection from '../components/SecuritySection'
@@ -110,7 +111,7 @@ export default function Settings() {
         {sync?.connected ? (
           <>
             <div className="small">Connected. Syncs every day at {sync.sync_time}.
-              {sync.last_sync_at && <> Last sync {new Date(sync.last_sync_at).toLocaleString()}.</>}</div>
+              {sync.last_sync_at && <> Last sync {when(sync.last_sync_at)}.</>}</div>
             {sync.last_status && !sync.last_status.ok && <div className="error">Last sync failed: {sync.last_status.error}</div>}
             {sync.last_status?.errors && sync.last_status.errors.length > 0 && <div className="small up">SimpleFIN reported: {sync.last_status.errors.join('; ')}</div>}
             <div className="form">

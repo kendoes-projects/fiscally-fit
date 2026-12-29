@@ -108,7 +108,7 @@ def cell_transactions(db: Session, year: int, month: int, key: str | None = None
             "split_code": t.split if m["kind"] == "bill" else None,
             "split_a_pct": float(t.split_a_pct) if m["kind"] == "bill" and t.split_a_pct is not None else None,
             "contributor": t.contributor if m["kind"] == "contribution" else None,
-            "manual": manual, "posted_month": t.posted.strftime("%Y-%m"),
+            "manual": manual, "pending": t.pending, "posted_month": t.posted.strftime("%Y-%m"),
             "for_month": t.for_month.strftime("%Y-%m") if t.for_month else None,
             "moved": month_of(t) != t.posted.replace(day=1),
             "not_counted": t.id in out,  # in a locked cell: listed, not added up
