@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { when } from '../format'
 
 type Last = { swapped: Record<string, number>; amounts_disguised: boolean; at: string; model: string }
 type Priv = { mode: 'cloud' | 'all' | 'off'; amounts: boolean; words: string[]; last: Last | null }
@@ -54,7 +55,7 @@ export default function PrivacySection() {
           <div><div className="small muted">The AI sees</div><pre>{preview.after}</pre></div>
         </div>
       )}
-      {p.last && <div className="small muted">Last AI request ({p.last.model}, {new Date(p.last.at).toLocaleString()}): swapped {
+      {p.last && <div className="small muted">Last AI request ({p.last.model}, {when(p.last.at)}): swapped {
         Object.entries(p.last.swapped).map(([k, n]) => `${n} ${KIND[k] ?? k.toLowerCase()}`).join(', ') || 'nothing'}{p.last.amounts_disguised ? '; amounts disguised' : ''}.</div>}
       {msg && <div className="good small">{msg}</div>}
     </section>

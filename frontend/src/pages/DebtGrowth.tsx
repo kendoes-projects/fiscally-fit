@@ -48,7 +48,7 @@ export default function DebtGrowth() {
           </section>
           <section className="glass card">
             <h2>By debt</h2>
-            <table className="table statement-table">
+            <div className="table-scroll"><table className="table statement-table">
               <thead><tr><th>Debt</th><th className="num">APR</th><th className="num">Balance</th><th className="num">Paid</th><th className="num">Principal</th>
                 <th className="num">Interest &amp; fees</th><th className="num">Payoff at this pace</th></tr></thead>
               <tbody>
@@ -80,7 +80,7 @@ export default function DebtGrowth() {
                   </Fragment>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <div className="small muted">
               Student and auto loans come from their tabs (interest first, the way servicers apply payments). Cards use the
               interest and fee lines on the card. Other loans work it out from the balance; * = estimated from the APR.

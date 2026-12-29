@@ -174,11 +174,13 @@ def cashflow(db: Session, book: str, start: date, end: date) -> dict:
             group = (c.group_name if c and c.group_name else "Other")
             cats[(group, name)] += -t.amount
             colors[name] = c.color if c else "#8E8E93"
-    # A category whose refunds outweigh its spending is left out rather than drawn backwards.
+    income, spend = sum(sources.values(), ZERO), sum(cats.values(), ZERO)  # the same totals the dashboard shows
+    # A category whose refunds outweigh its spending is drawn as money coming in rather than backwards.
+    for (_, name), v in cats.items():
+        if v < 0:
+            sources[f"{name} refund"] += -v
     cats = {k: v for k, v in cats.items() if v > 0}
     sources = {k: v for k, v in sources.items() if v > 0}
-    income = sum(sources.values(), ZERO)
-    spend = sum(cats.values(), ZERO)
     nodes, links = [], []
 
     def node(name: str, color: str, kind: str) -> int:
@@ -186,7 +188,7 @@ def cashflow(db: Session, book: str, start: date, end: date) -> dict:
         return len(nodes) - 1
 
     hub = None
-    if income > 0 or spend > 0:
+    if sources or cats:
         src_ids = [(node(n, "#30D158", "source"), v) for n, v in sorted(sources.items(), key=lambda kv: -kv[1]) if v > 0]
         hub = node("Income", "#0091FF", "hub")
         for i, v in src_ids:
@@ -208,4 +210,4 @@ def cashflow(db: Session, book: str, start: date, end: date) -> dict:
                 links.append({"source": gid[g], "target": node(n, colors.get(n, "#8E8E93"), "category"), "value": f(v)})
     return {"start": start.isoformat(), "end": (end - timedelta(days=1)).isoformat(), "nodes": nodes, "links": links,
             "income": f(income), "spending": f(spend), "saved": f(income - spend),
-            "savings_rate": rate(income, spend)}
+            "savings_rate": rate(income, spend) if book == "personal" else None}

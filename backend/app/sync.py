@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from . import config, security, settings_store, simplefin
 from .access import owner
 from .models import Account, BalanceSnapshot, Transaction
+from .move_house import settle_moved
 from .rules import clean_payee
 
 log = logging.getLogger(__name__)
@@ -105,6 +106,7 @@ def import_account_set(db: Session, data: dict, window_start: date) -> dict:
                         tx.cat_source, tx.cat_confidence = old.cat_source, old.cat_confidence
                         tx.notes, tx.split, tx.split_a_pct, tx.contributor = old.notes, old.split, old.split_a_pct, old.contributor
                         tx.reviewed = old.reviewed if old.reviewed is not None else True
+                        tx.for_month = old.for_month
                         if old.moved_to:  # it was moved to House while pending: keep it there
                             tx.moved_to, tx.duplicate_of = old.moved_to, old.duplicate_of
                         replaced.append((old.id, tx))
@@ -186,6 +188,7 @@ def run_sync(db: Session, start: date | None = None, client=None) -> dict:
         new_ids = counts.pop("new_ids", [])
         settings_store.put(db, "last_sync_status", json.dumps({"ok": True, "counts": counts, "errors": errors}))
         db.commit()
+        settle_moved(db)
         _relink_receipts(db, counts)
         _notify(db, new_ids, True)
         return {"ok": True, "counts": counts, "errors": errors}

@@ -101,6 +101,7 @@ def summary(db: Session, today: date | None = None) -> dict:
 
     txs = db.scalars(select(Transaction).join(Account).where(
         account_clause(Account, "personal"), Transaction.duplicate_of.is_(None), Transaction.moved_to.is_(None),
+        Transaction.has_parts.isnot(True),
         Transaction.amount < 0, Transaction.posted >= start))
     for t in txs:
         if t.id in loan_tx:

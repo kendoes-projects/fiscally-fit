@@ -1,6 +1,6 @@
 import { MONTHS } from '../../format'
 
-export interface Cell { total: number; synced: number; manual: number }
+export interface Cell { total: number; synced: number; manual: number; locked?: boolean }
 
 export interface Row {
   key: string; kind: 'bill' | 'contribution'; category_id: number | null; split: string; contributor: string | null
@@ -16,13 +16,13 @@ export interface DetailTx {
   id: number; posted: string; amount: number; payee: string; description: string; account: string
   category: string | null; row: string; kind: 'bill' | 'contribution'; split: string | null
   split_code: string | null; split_a_pct: number | null; contributor: string | null; manual: boolean
-  posted_month?: string; for_month?: string | null; moved?: boolean
+  posted_month?: string; for_month?: string | null; moved?: boolean; not_counted?: boolean; pending?: boolean
 }
 
 export interface Detail {
   year: number; month: number; key: string | null; kind: string | null; label: string | null
   transactions: DetailTx[]; total: number; synced: number; manual: number
-  category_id?: number | null; category_name?: string | null; early_days?: number | null
+  category_id?: number | null; category_name?: string | null; early_days?: number | null; locked?: boolean
 }
 // What to show when a cell is opened: one row's cell, or every bill / every deposit for a calculated row.
 

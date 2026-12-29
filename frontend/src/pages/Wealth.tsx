@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api } from '../api'
 import { Trend } from '../components/Charts'
-import { money, money0 } from '../format'
+import { money, money0, shortDate } from '../format'
 import Growth from './wealth/Growth'
 
 interface Period { start: number; change: number; contributed: number; growth: number; growth_pct: number | null }
@@ -64,17 +64,17 @@ function Investments() {
       )}
       <section className="glass card">
         <h2>Accounts</h2>
-        <table className="table statement-table">
+        <div className="table-scroll"><table className="table statement-table">
           <thead><tr><th>Account</th><th>Kind</th><th className="num">Value</th><th className="num">Year to date</th><th className="num">12 months</th></tr></thead>
           <tbody>{d.accounts.map((a) => (
-            <tr key={a.id}><td>{a.name}<div className="small muted">{a.as_of ? `as of ${a.as_of}` : ''}{a.manual ? ' · entered by hand' : ''}</div></td>
+            <tr key={a.id}><td>{a.name}<div className="small muted">{a.as_of ? `as of ${shortDate(a.as_of)}` : ''}{a.manual ? ' · entered by hand' : ''}</div></td>
               <td className="small">{a.tax_label}{!a.tax_type && <> · <Link to={`/accounts#acct-${a.id}`}>set</Link></>}</td>
               <td className="num">{money0(a.balance)}</td>
               {(['ytd', '12m'] as const).map((k) => { const p = a.periods[k]; return (
                 <td key={k} className="num small">{p ? <><span className={p.growth >= 0 ? 'pos' : 'neg'}>{p.growth >= 0 ? '+' : '−'}{money0(Math.abs(p.growth))}{p.growth_pct !== null ? ` (${p.growth_pct}%)` : ''}</span>
                   <div className="muted">{money0(p.contributed)} put in</div></> : <span className="muted">needs history</span>}</td>) })}
             </tr>))}</tbody>
-        </table>
+        </table></div>
         <div className="small muted">Growth = change in value minus money you added. Dividends and interest count as growth. History starts with your first synced or typed balance.</div>
       </section>
     </>

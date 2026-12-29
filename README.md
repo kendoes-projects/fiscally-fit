@@ -135,7 +135,7 @@ Everything is set in `.env` (see [`.env.example`](.env.example)):
 | `PORT` | Port the web app listens on | `8282` |
 | `BIND` | `0.0.0.0` lets your home network reach it; `127.0.0.1` keeps it to this computer only | `0.0.0.0` |
 | `TZ` | Time zone for syncs, reminders and backups | `America/New_York` |
-| `SYNC_HOUR`, `SYNC_MINUTE` | Daily bank sync time | `6:00` |
+| `SYNC_HOUR`, `SYNC_MINUTE` | Daily bank sync time (Plaid is also checked every 3 hours) | `6:00` |
 | `OLLAMA_URL` | Where your local Ollama runs (optional) | Docker host, port 11434 |
 | `DEMO_MODE` | Fill an empty database with made-up example data | `false` |
 | `COOKIE_SECURE` | Set to `true` when served over HTTPS | `false` |

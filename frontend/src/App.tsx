@@ -4,6 +4,8 @@ import LogoMark from './components/LogoMark'
 import type React from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Icon } from './components/Icons'
+import { useLive } from './live'
+import { when } from './format'
 import { AISettings, api, AuthStatus, Book, Category, Me, People, SyncStatus } from './api'
 import Login from './pages/Login'
 import LockScreen from './components/LockScreen'
@@ -53,12 +55,12 @@ interface Ctx {
   categories: Category[]
   reloadCategories: () => void
   sync: SyncStatus | null
-  reloadSync: () => void
+  reloadSync: (background?: boolean) => void
   ai: AISettings | null
   reloadAI: () => void
   dupes: Record<Book, number>
   reviewCount: Record<Book, number>
-  reloadReview: () => void
+  reloadReview: (background?: boolean) => void
   reloadDupes: () => void
   homeSummary: { overdue: number; due_soon: number; shopping: number }
   reloadHome: () => void
@@ -131,15 +133,15 @@ function MainApp() {
   const reloadCategories = useCallback(() => {
     api.get<Category[]>('/api/categories', { book }).then(setCategories).catch(() => {})
   }, [book])
-  const reloadSync = useCallback(() => {
-    api.get<SyncStatus>('/api/simplefin/status').then(setSync).catch(() => {})
+  const reloadSync = useCallback((background = false) => {
+    api.get<SyncStatus>('/api/simplefin/status', undefined, background).then(setSync).catch(() => {})
   }, [])
 
   const reloadAI = useCallback(() => {
     api.get<AISettings>('/api/ai/settings').then(setAI).catch(() => {})
   }, [])
-  const reloadReview = useCallback(() => {
-    api.get<Record<Book, number>>('/api/review/counts').then(setReviewCount).catch(() => {})
+  const reloadReview = useCallback((background = false) => {
+    api.get<Record<Book, number>>('/api/review/counts', undefined, background).then(setReviewCount).catch(() => {})
   }, [])
   const reloadDupes = useCallback(() => {
     api.get<Record<Book, number>>('/api/duplicates/count').then(setDupes).catch(() => {})
@@ -162,12 +164,14 @@ function MainApp() {
       reloadReceipts()
       reloadHome()
       reloadCategories()
-      reloadSync()
       reloadAI()
       reloadDupes()
-      reloadReview()
     }
-  }, [auth?.logged_in, reloadReview, reloadCategories, reloadSync, reloadAI, reloadDupes, reloadHome, reloadInbox, reloadReceipts])
+  }, [auth?.logged_in, reloadCategories, reloadAI, reloadDupes, reloadHome, reloadInbox, reloadReceipts])
+
+  useLive(useCallback((background: boolean) => {
+    if (auth?.logged_in) { reloadSync(background); reloadReview(background) }
+  }, [auth?.logged_in, reloadSync, reloadReview]))
 
   const setBook = (b: Book) => {
     localStorage.setItem('ledger.book', b)
@@ -178,6 +182,7 @@ function MainApp() {
   if (!auth.logged_in || !auth.user) return <Login setupNeeded={auth.setup_needed} demo={!!auth.demo} onDone={loadAuth} />
   if (locked) return <LockScreen name={auth.user.display_name || auth.user.username} onUnlocked={() => window.location.reload()} />
   const me = auth.user
+  const attention = (sync?.needs_login?.length ?? 0) + (sync?.last_status?.errors?.length ?? 0)
   if (!me.house_access && book === 'house') setTimeout(() => setBook('personal'), 0)
 
   const logout = async () => {
@@ -271,13 +276,11 @@ function MainApp() {
           {me.is_admin && <NavLink to="/people" className="nl"><Icon name="people" />People</NavLink>}
           <NavLink to="/settings" className="nl"><Icon name="settings" />Settings</NavLink>
           <div className="status">
-            {sync?.connected
-              ? sync.last_sync_at
-                ? <>Synced {new Date(sync.last_sync_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</>
-                : 'SimpleFIN connected'
-              : sync?.plaid ? 'Banks connected through Plaid'
+            {sync?.updated_at ? <>Synced {when(sync.updated_at)}</>
+              : sync?.connected || sync?.plaid ? 'Bank connected, not synced yet'
               : <>No bank connected · <NavLink to="/settings" style={{ padding: 0 }}>connect</NavLink></>}
             {sync?.last_status && !sync.last_status.ok && <div className="error small">Last sync failed</div>}
+            {attention > 0 && <div><NavLink to="/settings" className="up" style={{ padding: 0 }}>{attention} bank connection{attention > 1 ? 's need' : ' needs'} attention →</NavLink></div>}
           </div>
           <button className="btn plain" style={{ marginTop: 8 }} onClick={logout}>Sign out</button>
         </nav>

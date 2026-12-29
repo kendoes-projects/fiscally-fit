@@ -132,6 +132,17 @@ class InvestmentFlow(Base):
     note: Mapped[str | None] = mapped_column(String(80))
 
 
+class CellLock(Base):
+    """A House spreadsheet cell set to "use my own amount": bank charges for that bill and month stop counting
+    (they're still listed in the cell), and the typed amount is the cell's value."""
+    __tablename__ = "cell_locks"
+    __table_args__ = (UniqueConstraint("month", "category_id", "slot", name="uq_cell_lock"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    month: Mapped[date] = mapped_column(Date)  # first of the month
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    slot: Mapped[str] = mapped_column(String(10))  # bills: shared / a / b; money put in: the contributor
+
+
 class Holding(Base):
     """One position in an investment account, as of the last bank sync (Plaid or SimpleFIN). Replaced on every sync;
     the account's value history stays in BalanceSnapshot."""

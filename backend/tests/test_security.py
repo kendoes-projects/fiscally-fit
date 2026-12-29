@@ -66,6 +66,18 @@ def test_idle_sign_out_pin_lock_and_sign_out_everywhere(app, person, monkeypatch
     assert a.get("/api/accounts").status_code == 200 and b.get("/api/accounts").status_code == 401
 
 
+def test_a_page_refreshing_itself_doesnt_keep_you_signed_in(app, person, monkeypatch):
+    clock = {"t": time.time()}
+    monkeypatch.setattr(signin.time, "time", lambda: clock["t"])
+    a = _login(app, person)
+    a.put("/api/auth/security", json={"idle_minutes": 60})
+    for _ in range(6):  # an open page, nobody there
+        clock["t"] += 9 * 60
+        assert a.get("/api/accounts", headers={"X-Background": "1"}).status_code == 200
+    clock["t"] += 9 * 60
+    assert a.get("/api/accounts", headers={"X-Background": "1"}).status_code == 401
+
+
 def test_old_cookie_cant_reset_pin_tries(app, person):
     a = _login(app, person)
     a.post("/api/auth/pin", json={"password": PW, "pin": "2468"})

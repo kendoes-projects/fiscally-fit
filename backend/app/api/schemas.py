@@ -143,6 +143,7 @@ class CellBody(BaseModel):
     split: str = "shared"
     contributor: str | None = None
     amount: Decimal | None = None
+    locked: bool = False
 
 
 class RuleBody(BaseModel):

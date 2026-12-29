@@ -27,6 +27,10 @@ export function shortDate(s: string): string {
   return parseIso(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
+/** A moment, short: "Dec 29, 6:00 AM". */
+export const when = (s: string) =>
+  new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** Transactions for one budget this month: its category (or everything, for "All spending"). */

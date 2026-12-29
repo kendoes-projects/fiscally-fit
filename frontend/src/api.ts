@@ -8,8 +8,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, credentials: 'same-origin', headers: {} }
+async function request<T>(method: string, url: string, body?: unknown, background = false): Promise<T> {
+  const init: RequestInit = { method, credentials: 'same-origin', headers: background ? { 'X-Background': '1' } : {} }
   if (body instanceof FormData) {
     init.body = body
   } else if (body !== undefined) {
@@ -33,11 +33,11 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
 }
 
 export const api = {
-  get: <T>(url: string, params?: Record<string, string | number | boolean | undefined | null>) => {
+  get: <T>(url: string, params?: Record<string, string | number | boolean | undefined | null>, background = false) => {
     const qs = params
       ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString()
       : ''
-    return request<T>('GET', url + qs)
+    return request<T>('GET', url + qs, undefined, background)
   },
   post: <T>(url: string, body?: unknown) => request<T>('POST', url, body ?? {}),
   patch: <T>(url: string, body: unknown) => request<T>('PATCH', url, body),
@@ -103,6 +103,7 @@ export interface Me { id: number; username: string; display_name: string; is_adm
 export interface AuthStatus { setup_needed: boolean; logged_in: boolean; demo?: boolean; locked?: boolean; lock_minutes?: number; username: string | null; user: Me | null; people: People }
 export interface SyncStatus {
   connected: boolean; plaid?: boolean; last_sync_at: string | null; sync_time: string; unassigned_accounts: number
+  updated_at: string | null; needs_login: string[]
   last_status: { ok: boolean; error?: string; errors?: string[]; counts?: Record<string, number> } | null
 }
 

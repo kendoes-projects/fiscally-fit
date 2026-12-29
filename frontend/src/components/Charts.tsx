@@ -9,8 +9,10 @@ const tooltipStyle = {
 }
 
 export function Donut({ data, total, label, onPick }: { data: CatAmount[]; total: number; label: string; onPick?: (name: string) => void }) {
-  const top = data.slice(0, 7)
-  const rest = data.slice(7).reduce((s, c) => s + c.amount, 0)
+  const spent = data.filter((c) => c.amount > 0)
+  const back = data.reduce((s, c) => s + Math.min(0, c.amount), 0)  // categories where refunds outweigh spending
+  const top = spent.slice(0, 7)
+  const rest = spent.slice(7).reduce((s, c) => s + c.amount, 0)
   const slices = rest > 0 ? [...top, { name: 'Everything else', color: '#8E8E93', amount: rest }] : top
   if (!slices.length) return <div className="empty">Nothing spent in this period yet.</div>
   return (
@@ -18,7 +20,7 @@ export function Donut({ data, total, label, onPick }: { data: CatAmount[]; total
       <div style={{ width: 180, height: 180, position: 'relative' }} role="img" aria-label={`${label} by category`}>
         <ResponsiveContainer>
           <PieChart>
-            <Pie data={slices.filter((s) => s.amount > 0)} dataKey="amount" nameKey="name" innerRadius={58} outerRadius={84}
+            <Pie data={slices} dataKey="amount" nameKey="name" innerRadius={58} outerRadius={84}
               stroke="none" paddingAngle={1} isAnimationActive>
               {slices.map((s) => <Cell key={s.name} fill={s.color} />)}
             </Pie>
@@ -31,10 +33,11 @@ export function Donut({ data, total, label, onPick }: { data: CatAmount[]; total
       </div>
       <div className="legend">
         {slices.map((s) => (
-          <div key={s.name} onClick={() => onPick?.(s.name)}>
+          <div key={s.name} className={onPick && top.includes(s) ? 'pick' : ''} onClick={() => top.includes(s) && onPick?.(s.name)}>
             <span><span className="dot" style={{ background: s.color }} />{s.name}</span><span>{money(s.amount)}</span>
           </div>
         ))}
+        {back < 0 && <div className="good"><span><span className="dot" style={{ background: 'var(--green)' }} />Refunds</span><span>{money(back)}</span></div>}
       </div>
     </div>
   )

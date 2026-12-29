@@ -104,12 +104,12 @@ def transactions_by_category(book: str, start: str | None = None, end: str | Non
     cats = {c.id: c for c in db.scalars(select(Category).where(category_clause(Category, book)))}
     groups = []
     for cid, n, net, out, last in db.execute(query.group_by(Transaction.category_id)):
-        c = cats.get(cid)
+        c = cats.get(cid) if cid else None
         groups.append({"category_id": cid, "name": c.name if c else "Uncategorized", "color": c.color if c else None,
                        "kind": c.kind if c else None, "group": (c.group_name or None) if c else None, "count": n,
                        "net": float(net or 0), "money_out": float(-(out or 0)), "money_in": float((net or 0) - (out or 0)),
                        "last": last.isoformat() if last else None})
-    groups.sort(key=lambda g: (g["category_id"] is not None, -abs(g["net"])))
+    groups.sort(key=lambda g: (g["category_id"] is not None, -abs(float(g["net"] or 0))))
     return {"groups": groups}
 
 @router.patch("/api/transactions/{tid}")

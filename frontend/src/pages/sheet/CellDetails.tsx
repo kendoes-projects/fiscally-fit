@@ -20,6 +20,15 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
       .then((d) => { setData(d); if (d.early_days) setDays(String(d.early_days)) }).catch((e) => setError(e.message))
   }, [year, ask, tick])
   const refresh = () => { setTick((n) => n + 1); onChanged() }
+  const setLocked = async (locked: boolean) => {
+    if (!ask.key) return
+    const [, category, split, who] = ask.key.split(':')  // row key: kind:category:split:contributor
+    try {
+      await api.put('/api/house/grid/lock', { year, month: ask.month, category_id: Number(category), split,
+        contributor: who || null, locked })
+      refresh()
+    } catch (e) { setError((e as Error).message) }
+  }
 
   const here = ym(year, ask.month)
   const prev = ym(ask.month === 1 ? year - 1 : year, ask.month === 1 ? 12 : ask.month - 1)
@@ -62,7 +71,7 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
   const person = ask.person
   const isShare = !!person && ask.kind === 'bill'
   const txs = (data?.transactions ?? []).filter((t) => !(ask.owes && person && t.contributor !== person))
-  const bank = txs.filter((t) => !t.manual).length
+  const bank = txs.filter((t) => !t.manual && !t.not_counted).length
   const typed = txs.filter((t) => t.manual).length
   const who = (c: string | null) => (c === 'a' ? people.a : c === 'b' ? people.b : 'Not tagged')
 
@@ -87,7 +96,7 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
               ? <div className="muted">Nothing recorded this month.</div>
               : <div className="list">
                   {txs.map((t) => (
-                    <div key={t.id} className="item detail-item">
+                    <div key={t.id} className={`item detail-item${t.not_counted ? ' not-counted' : ''}`}>
                       <span className="detail-date small muted">{shortDate(t.posted)}</span>
                       <span className="detail-main">
                         <span>{t.payee || t.description || '(no description)'}</span>
@@ -100,6 +109,8 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
                         </span>
                       </span>
                       {t.manual && <span className="tag">Typed in</span>}
+                      {t.not_counted && <span className="tag">Not counted</span>}
+                      {t.pending && <span className="tag">Pending</span>}
                       {!t.manual && ask.key && (
                         <select className="small for-month" aria-label="Counts for month" value={here}
                           title={t.moved ? `Paid ${shortDate(t.posted)}, counted for ${monthName(here)}` : 'Which month this bill is for'}
@@ -133,7 +144,7 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
                 </span>
               </span>
               <strong className="num receipt-total">
-                {isShare && person ? money(shareTotal(txs, person))
+                {isShare && person ? money(shareTotal(txs.filter((t) => !t.not_counted), person))
                   : ask.owes ? money(cents(txs.reduce((n, t) => n + t.amount, 0))) : money(data.total)}
               </strong>
             </div>
@@ -174,6 +185,20 @@ export function CellDetails({ year, ask, people, onClose, onChanged }: {
                 </div>
               )
             })()}
+            {ask.key && !isShare && !ask.owes && (
+              <div className="early-box small lock-box">
+                <label className="early-line">
+                  <input type="checkbox" className="early-check" checked={!!data.locked}
+                    onChange={(e) => setLocked(e.target.checked)} />
+                  Use my own amount for {MONTHS[ask.month - 1]}
+                </label>
+                <div className="muted">
+                  {data.locked
+                    ? 'Bank syncs and imports no longer change this cell. Type in the cell to change the amount; untick to count the bank charges again (your typed amount is removed).'
+                    : 'Keeps the amount shown now. Bank charges stay listed here but stop counting.'}
+                </div>
+              </div>
+            )}
             <Link className="small" to={link} onClick={onClose}>Open these in Transactions →</Link>
           </div>
         )}

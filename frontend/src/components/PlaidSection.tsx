@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { api } from '../api'
 import { useApp } from '../App'
-import { money } from '../format'
+import { money, when } from '../format'
 
 type PAccount = { id: number; name: string; type: string; book: string | null; hidden: boolean; balance: number
   simplefin_twin: { id: number; name: string } | null }
@@ -117,7 +117,7 @@ export default function PlaidSection() {
               <div className="row-between">
                 <div>
                   <b>{it.institution}</b>{' '}
-                  {it.status === 'ok' && <span className="small muted">{it.last_sync ? `synced ${new Date(it.last_sync + 'Z').toLocaleString()}` : 'not synced yet'}</span>}
+                  {it.status === 'ok' && <span className="small muted">{it.last_sync ? `synced ${when(it.last_sync + 'Z')}` : 'not synced yet'}</span>}
                   {it.status === 'needs_login' && <span className="small up">needs you to log in again</span>}
                   {it.status === 'error' && <span className="small up">last sync failed</span>}
                 </div>

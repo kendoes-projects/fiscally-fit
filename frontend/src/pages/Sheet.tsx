@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useApp } from '../App'
+import { useLive } from '../live'
 import { MONTHS } from '../format'
 import SheetCheck from './SheetCheck'
 import { Row, Grid, DetailAsk, fmt, parse } from './sheet/shared'
@@ -9,7 +10,8 @@ import { CellDetails } from './sheet/CellDetails'
 
 export default function Sheet() {
   const { people, categories } = useApp()
-  const [year, setYear] = useState(new Date().getFullYear())
+  const now = new Date()
+  const [year, setYear] = useState(now.getFullYear())
   const [grid, setGrid] = useState<Grid | null>(null)
   const [extra, setExtra] = useState<Row[]>([])
   const [saving, setSaving] = useState(0)
@@ -20,10 +22,25 @@ export default function Sheet() {
   const [checking, setChecking] = useState(false)
   const tableRef = useRef<HTMLTableElement>(null)
 
-  const load = useCallback(() => {
-    api.get<Grid>('/api/house/grid', { year }).then((g) => { setGrid(g); setExtra([]) }).catch((e) => setError(e.message))
-  }, [year])
-  useEffect(load, [load])
+  const latest = useRef(0), inFlight = useRef(0), missed = useRef(false)  // so a slow refresh can't draw over what you just typed
+  const order = useRef<string[]>([])  // rows stay where they were when you opened the year, instead of jumping as totals change
+  const show = useCallback((g: Grid) => {
+    order.current.push(...g.rows.map((r) => r.key).filter((k) => !order.current.includes(k)))
+    g.rows.sort((a, b) => order.current.indexOf(a.key) - order.current.indexOf(b.key))
+    setGrid(g)
+    setExtra((ex) => ex.filter((r) => !g.rows.some((x) => x.key === r.key && x.months.some(Boolean))))
+  }, [])
+  const load = useCallback((background = false) => {
+    if (inFlight.current) { missed.current = true; return }  // loads when the save is done
+    const mine = ++latest.current
+    api.get<Grid>('/api/house/grid', { year }, background).then((g) => { if (mine === latest.current) show(g) })
+      .catch((e) => { if (!background) setError(e.message) })
+  }, [year, show])
+  useLive(useCallback((background: boolean) => load(background), [load]))
+  useEffect(() => {  // open on this month: later in the year it's off to the right
+    const th = tableRef.current?.querySelector<HTMLElement>('th.now'), box = tableRef.current?.parentElement
+    if (th && box) box.scrollLeft = th.offsetLeft + th.offsetWidth - box.clientWidth
+  }, [grid?.year])
 
   const save = async (row: Row, month: number, text: string): Promise<boolean> => {
     const value = parse(text)
@@ -35,19 +52,23 @@ export default function Sheet() {
     if (value === current) return true
     setError('')
     setSaving((s) => s + 1)
+    const mine = ++latest.current
+    inFlight.current++
     try {
       const g = await api.put<Grid>('/api/house/grid/cell', {
         year, month, category_id: row.category_id, split: row.split, contributor: row.contributor,
         amount: value === null ? null : value.toFixed(2),
       })
-      setGrid(g)
-      setExtra((ex) => ex.filter((r) => !g.rows.some((x) => x.key === r.key && x.months.some(Boolean))))
+      if (mine === latest.current) show(g)
       return true
     } catch (e) {
+      missed.current = true
       setError((e as Error).message)
       return false
     } finally {
+      inFlight.current--
       setSaving((s) => s - 1)
+      if (!inFlight.current && missed.current) { missed.current = false; load(true) }
     }
   }
 
@@ -57,6 +78,8 @@ export default function Sheet() {
     next?.focus()
     next?.select()
   }
+
+  const turn = (y: number) => { setYear(y); setExtra([]); order.current = [] }
 
   const addRow = () => {
     const cat = categories.find((c) => c.id === Number(addCat))
@@ -94,25 +117,25 @@ export default function Sheet() {
           <span className="small muted">{saving > 0 ? 'Saving…' : 'Saved'}</span>
           <button className="btn small" onClick={() => setChecking((c) => !c)}>Check for double counts</button>
           <div className="pill-nav">
-            <button aria-label="Previous year" onClick={() => setYear(year - 1)}>‹</button>
+            <button aria-label="Previous year" onClick={() => turn(year - 1)}>‹</button>
             <span style={{ minWidth: 70 }}>{year}</span>
-            <button aria-label="Next year" onClick={() => setYear(year + 1)}>›</button>
+            <button aria-label="Next year" onClick={() => turn(year + 1)}>›</button>
           </div>
         </div>
       </div>
       <div className="small muted">
         Type in any cell and press Enter or Tab. Leave a cell empty (or type "-") for no bill; type 0 for a real zero.
         Cells with a <span className="dot" style={{ background: 'var(--blue)', borderRadius: 5, marginRight: 4 }} />
-        include charges from the bank. Typing there keeps the bank charge and adds an adjustment.
+        include charges from the bank, pending ones too. Typing there keeps the bank charge and adds an adjustment.
         Click the dot, or any total, share or "still owes" amount, to see the transactions behind it.
       </div>
       {error && <div className="error">{error}</div>}
       {checking && <SheetCheck year={year} onChanged={load} onClose={() => setChecking(false)} />}
 
       <section className="glass card" style={{ padding: 0 }}>
-        <div className="scroll">
+        <div className="scroll" style={{ borderRadius: 'inherit' }}>
           <table ref={tableRef} className="sheet">
-            <thead><tr><th className="sticky">Bill</th>{MONTHS.map((m) => <th key={m} className="num">{m}</th>)}
+            <thead><tr><th className="sticky">Bill</th>{MONTHS.map((m, i) => <th key={m} className={'num' + (grid.year === now.getFullYear() && i === now.getMonth() ? ' now' : '')}>{m}</th>)}
               <th className="num">Total</th><th className="num">Avg</th></tr></thead>
             <tbody>
               {bills.map((r) => <SheetRow key={r.key} row={r} index={all.indexOf(r)} save={save} moveFocus={moveFocus} open={openRow} />)}

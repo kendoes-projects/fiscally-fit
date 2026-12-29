@@ -24,10 +24,32 @@ def month_of(t: Transaction) -> date:
     return first
 
 
-def house_txs(db: Session, start: date, end: date, extra=()) -> list[Transaction]:
-    """House transactions that belong to months start..end (end exclusive), by the month they're for."""
+def slot(t: Transaction) -> str:
+    """Which spreadsheet cell of its category and month a transaction is in: the person who put money in,
+    or for a bill the split (custom splits sit in the shared row)."""
+    if t.category is not None and t.category.kind == "contribution":
+        return t.contributor or ""
+    return t.split if t.split in ("a", "b") else "shared"
+
+
+def locked_out(db: Session, txs: list[Transaction]) -> set[int]:
+    """Ids of bank/imported charges in a locked cell: they don't count, the typed amount does."""
+    from .models import CellLock
+    locks = {(lk.month, lk.category_id, lk.slot) for lk in db.scalars(select(CellLock))}
+    if not locks:
+        return set()
+    return {t.id for t in txs if t.source not in LEDGER_SOURCES and (month_of(t), t.category_id, slot(t)) in locks}
+
+
+def house_txs(db: Session, start: date, end: date, extra=(), keep_locked: bool = False) -> list[Transaction]:
+    """House transactions that belong to months start..end (end exclusive), by the month they're for.
+    Purchases the bank still has pending count too. Charges in a locked spreadsheet cell are left out unless keep_locked."""
     rows = db.scalars(select(Transaction).join(Account).where(
-        Account.book == "house", Account.hidden.is_(False), Transaction.pending.is_(False),
+        Account.book == "house", Account.hidden.is_(False),
         Transaction.duplicate_of.is_(None), Transaction.has_parts.isnot(True), Transaction.posted >= start - timedelta(days=45),
         Transaction.posted < end + timedelta(days=45), *extra))
-    return [t for t in rows if start <= month_of(t) < end]
+    txs = [t for t in rows if start <= month_of(t) < end]
+    if keep_locked:
+        return txs
+    out = locked_out(db, txs)
+    return [t for t in txs if t.id not in out]

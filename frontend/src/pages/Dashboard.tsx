@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import SafeToSpend from './SafeToSpend'
 import UnusualCharges from './UnusualCharges'
 import { api, BudgetT, HouseMonth, Loan, NetWorth, SeriesPoint, Stats, aiModelFor } from '../api'
 import { useApp } from '../App'
+import { useLive } from '../live'
 import { Donut, Trend } from '../components/Charts'
 import CardDeck from '../components/CardDeck'
 import GettingStarted from '../components/GettingStarted'
@@ -28,6 +29,8 @@ export function periodLabel(s: { start: string; end: string } | null, period: Pe
   return `${a.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${b.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 }
 
+const owes = (n: number) => `${n >= 0 ? 'Still owes' : 'Put in extra'} ${money(Math.abs(n))}`
+
 export default function Dashboard() {
   const { book, people, ai, homeSummary, reviewCount } = useApp()
   const [review, setReview] = useState('')
@@ -42,16 +45,16 @@ export default function Dashboard() {
   const [houseMonth, setHouseMonth] = useState<HouseMonth | null>(null)
   const [error, setError] = useState('')
   const [budgets, setBudgets] = useState<BudgetT[]>([])
-  useEffect(() => { api.get<BudgetT[]>('/api/budgets', { book }).then(setBudgets).catch(() => {}) }, [book])
 
-  useEffect(() => {
-    setError('')
-    api.get<Stats>('/api/stats', { book, period, anchor: iso(anchor) }).then(setStats).catch((e) => setError(e.message))
-    api.get<SeriesPoint[]>('/api/stats/series', { book, granularity: period === 'week' ? 'week' : 'month', count: 12, anchor: iso(anchor) }).then(setSeries).catch(() => {})
+  useLive(useCallback((bg: boolean, current: () => boolean) => {
+    const keep = <T,>(set: (v: T) => void) => (v: T) => { if (current()) set(v) }
+    api.get<BudgetT[]>('/api/budgets', { book }, bg).then(keep(setBudgets)).catch(() => {})
+    api.get<Stats>('/api/stats', { book, period, anchor: iso(anchor) }, bg).then(keep((s) => { setStats(s); setError('') })).catch((e) => { if (!bg && current()) setError(e.message) })
+    api.get<SeriesPoint[]>('/api/stats/series', { book, granularity: period === 'week' ? 'week' : 'month', count: 12, anchor: iso(anchor) }, bg).then(keep(setSeries)).catch(() => {})
     if (book === 'house') {
-      api.get<HouseMonth>('/api/house/month', { year: anchor.getFullYear(), month: anchor.getMonth() + 1 }).then(setHouseMonth).catch(() => {})
+      api.get<HouseMonth>('/api/house/month', { year: anchor.getFullYear(), month: anchor.getMonth() + 1 }, bg).then(keep(setHouseMonth)).catch(() => {})
     }
-  }, [book, period, anchor])
+  }, [book, period, anchor]))
 
   useEffect(() => {
     if (book === 'personal') {
@@ -144,9 +147,9 @@ export default function Dashboard() {
           <div className="glass tile hero"><div className="label">House total</div><div className="value">{money(houseMonth.total)}</div>
             <div className="sub">{pctChange(houseMonth.total, houseMonth.previous_total) ?? '—'} vs last month</div></div>
           <div className="glass tile"><div className="label">{people.a}'s share</div><div className="value">{money(houseMonth.share.a)}</div>
-            <div className="sub">Still owed {money(houseMonth.owed.a)}</div></div>
+            <div className="sub">{owes(houseMonth.owed.a)}</div></div>
           <div className="glass tile"><div className="label">{people.b}'s share</div><div className="value">{money(houseMonth.share.b)}</div>
-            <div className="sub">Still owed {money(houseMonth.owed.b)}</div></div>
+            <div className="sub">{owes(houseMonth.owed.b)}</div></div>
         </div>
       ) : s && (
         <div className="tiles">
@@ -250,7 +253,9 @@ export default function Dashboard() {
               <div className="item"><span style={{ flex: 1 }}>Credit cards</span><span className={nw.credit < 0 ? 'up' : ''}>{money(nw.credit)}</span></div>
               <div className="item"><span style={{ flex: 1 }}>Loans</span><span className={nw.loans < 0 ? 'up' : ''}>{money(nw.loans)}</span></div>
             </div>
-            <Trend data={nw.series} lines={[{ key: 'value', name: 'Net worth', color: 'var(--chart-line)', area: true }]} height={170} />
+            {nw.series.filter((p) => p.value !== null).length > 1
+              ? <Trend data={nw.series} lines={[{ key: 'value', name: 'Net worth', color: 'var(--chart-line)', area: true }]} height={170} />
+              : <div className="small muted">The trend line starts once there are balances from two months.</div>}
           </section>
           <section className="glass card">
             <h2>Loans</h2>

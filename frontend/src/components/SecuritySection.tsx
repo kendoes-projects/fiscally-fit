@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { when } from '../format'
 
 type Event = { at: string | null; ok: boolean; method: string; device: string; ip: string | null; note: string | null }
 type Sec = { idle_minutes: number; lock_minutes: number; pin_set: boolean; new_device_alert: boolean
@@ -73,7 +74,7 @@ export default function SecuritySection() {
             <span className={'dot ' + (e.ok ? 'ok' : 'bad')} aria-hidden />
             <span style={{ flex: 1 }}>{e.ok ? 'Signed in' : 'Failed'} · {e.device}{e.ip ? ` · ${e.ip}` : ''}
               {e.note && <span className={e.ok ? 'muted' : 'up'}> · {e.note}</span>}</span>
-            <span className="muted">{e.at ? new Date(e.at + 'Z').toLocaleString() : ''}</span>
+            <span className="muted">{e.at ? when(e.at + 'Z') : ''}</span>
           </div>
         ))}
       </div>

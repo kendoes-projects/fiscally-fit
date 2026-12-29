@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { when } from '../format'
 
 type Run = { at: string; seconds: number; ok: boolean; summary: string | null; error: string | null }
 type Job = { name: string; label: string; next_run: string | null; running: boolean; runs: Run[] }
@@ -16,7 +17,6 @@ export default function JobsSection() {
     setBusy(name)
     try { await api.post(`/api/system/jobs/${name}/run`) } finally { setBusy(''); load() }
   }
-  const when = (s: string) => new Date(s).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
   return (
     <section className="glass card">
       <h2>Background jobs</h2>

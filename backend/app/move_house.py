@@ -90,6 +90,18 @@ def move(db: Session, ids: list[int], account: str, split: str = "shared", categ
             "uncategorized": sum(1 for c in copies if c.category_id is None)}
 
 
+def settle_moved(db: Session) -> None:
+    """After a bank sync: a charge moved while it was pending follows its original (posted, final amount and date),
+    and goes away if the bank dropped it."""
+    for c in db.scalars(select(Transaction).where(Transaction.pending.is_(True), Transaction.source.in_(("moved", FROM_HOUSE)))):
+        orig = db.scalar(select(Transaction).where(Transaction.moved_to == c.id))
+        if orig is None:
+            db.delete(c)
+        else:
+            c.pending, c.amount, c.posted = orig.pending, orig.amount, orig.posted
+    db.commit()
+
+
 def move_back(db: Session, ids: list[int]) -> dict:
     """Undo: delete the House copies and show the Personal originals again."""
     access.require_house()

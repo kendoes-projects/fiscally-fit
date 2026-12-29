@@ -111,7 +111,7 @@ def check(request: Request, db: Session, user: User | None) -> User:
         s["lk"] = 1
     if s.get("lk") and p["pin_set"] and not path.startswith(("/api/auth/unlock", "/api/auth/status", "/api/auth/logout")):
         raise HTTPException(423, "locked")
-    if now - seen > 30:
+    if now - seen > 30 and "x-background" not in request.headers:  # a page refreshing itself isn't someone using it
         s["seen"] = now
     return user
 

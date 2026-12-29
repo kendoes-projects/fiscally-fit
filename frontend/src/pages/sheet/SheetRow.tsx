@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useState } from 'react'
+import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { money, MONTHS } from '../../format'
 import { Cell, Row, fmt } from './shared'
 
@@ -36,8 +36,12 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
   const [text, setText] = useState(shown)
   const [focused, setFocused] = useState(false)
   useEffect(() => { if (!focused) setText(shown) }, [shown, focused])
+  const box = useRef<HTMLInputElement>(null), opening = useRef(false)
+  useLayoutEffect(() => { if (focused) box.current?.select() }, [focused])  // at once: any later and it could wipe a digit you typed
 
+  const before = useRef('')  // what the box said when you clicked in
   const commit = async () => {
+    if (text === before.current) return setText(shown)  // nothing typed: a bank charge that came in meanwhile stays
     const ok = await onCommit(text)
     if (!ok) setText(shown)
   }
@@ -49,7 +53,7 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
       e.preventDefault()
       moveFocus(e.currentTarget, e.shiftKey ? -1 : 1)
     } else if (e.key === 'Escape') {
-      setText(shown)
+      before.current = text  // leaving the cell now counts as nothing typed
       e.currentTarget.blur()
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
@@ -62,9 +66,14 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
       {synced && <button type="button" className="bank-dot" tabIndex={-1} onClick={onOpen}
         title={`Includes ${money(cell.synced)} from the bank. Click to see the charges.`}
         aria-label={`${label}: see the bank charges`} />}
-      <input className="cell-input" inputMode="decimal" aria-label={label} data-r={r} data-c={c} value={text}
+      {cell?.locked && <button type="button" className="lock-mark" tabIndex={-1} onClick={onOpen}
+        title="Uses your own amount: bank charges here aren't counted. Click to see them or unlock."
+        aria-label={`${label}: locked to your own amount`} />}
+      <input ref={box} className={`cell-input${cell?.locked ? ' locked' : ''}`} inputMode="decimal" aria-label={label} data-r={r} data-c={c} value={text}
         placeholder="–"
-        onFocus={(e) => { setFocused(true); setText(cell ? String(cell.total) : ''); setTimeout(() => e.target.select(), 0) }}
+        onFocus={() => { setFocused(true); before.current = cell ? String(cell.total) : ''; setText(before.current) }}
+        onMouseDown={() => { opening.current = !focused }}  // the click that opens a cell selects the amount, like Tab does
+        onMouseUp={(e) => { if (opening.current) e.currentTarget.select(); opening.current = false }}
         onBlur={() => { setFocused(false); commit() }}
         onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
     </span>

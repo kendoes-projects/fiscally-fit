@@ -2,6 +2,7 @@
 
 Jobs (times are in the app's time zone, TZ):
   sync        daily at SYNC_HOUR:SYNC_MINUTE  bank sync for everyone (SimpleFIN, then Plaid)
+  plaid       every 3 hours                   new purchases from Plaid in between
   sync_retry  hourly for 6 hours after that   retries a SimpleFIN sync that failed (the Bridge is sometimes busy)
   tick        every 15 minutes                reminders and upkeep: daily digest, weekly wrap-up, budget plan stages,
                                               loan interest, low-balance warnings, unusual charges, overnight receipts,
@@ -42,8 +43,15 @@ def job_sync(db) -> dict:
                 db.rollback()
                 log.exception("Scheduled sync failed for %s", u.username)
                 out[f"{u.username}:simplefin"] = "error"
+    return {**out, **job_plaid(db)}
+
+
+def job_plaid(db) -> dict:
+    from . import plaid_sync
+    out = {}
+    for u in _users(db):
+        with acting_as(u):
             try:
-                from . import plaid_sync
                 if plaid_sync.has_items(db):
                     r = plaid_sync.sync_mine(db)
                     out[f"{u.username}:plaid"] = r["new"] if not r["failed"] else f"{r['failed']} failed"
@@ -88,6 +96,8 @@ def jobs() -> list[Job]:
     return [
         Job("sync", f"Bank sync (daily at {config.SYNC_HOUR:02d}:{config.SYNC_MINUTE:02d})", job_sync,
             {"hour": config.SYNC_HOUR, "minute": config.SYNC_MINUTE}),
+        Job("plaid", "Check Plaid for new purchases (every 3 hours)", job_plaid,
+            {"hour": "*/3", "minute": (config.SYNC_MINUTE + 30) % 60}),
         Job("sync_retry", "Retry a failed sync (hourly for 6 hours after)", job_sync_retry,
             {"hour": retry_hours, "minute": config.SYNC_MINUTE}),
         Job("tick", "Reminders & upkeep (every 15 minutes)", job_tick, {"minute": "*/15"}),

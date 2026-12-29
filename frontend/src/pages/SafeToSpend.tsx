@@ -95,7 +95,7 @@ export default function SafeToSpend({ compact, accountId }: { compact?: boolean;
           ))}
         </div>
       )}
-      <div className="small muted">A guide, not your bank's available balance: bank data comes in once a day, and anything you put on a card now is paid later.</div>
+      <div className="small muted">A guide, not your bank's available balance: bank data comes in a few times a day at most, and anything you put on a card now is paid later.</div>
     </section>
   )
 }

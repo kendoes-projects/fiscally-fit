@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { Account, api } from '../api'
 import { useApp } from '../App'
-import { iso, money } from '../format'
+import { iso, money, shortDate } from '../format'
 
 const TYPES = [['checking', 'Checking'], ['savings', 'Savings'], ['credit', 'Credit card'], ['loan', 'Loan'],
   ['investment', 'Investment'], ['other', 'Other']]
@@ -56,7 +56,7 @@ export default function Accounts() {
 
       {mine.length > 0 && (
         <div className="bank-cards" role="list" aria-label="Your accounts">
-          {mine.map((a) => <BankCard key={a.id} a={a} />)}
+          {mine.filter((a) => !a.hidden).map((a) => <BankCard key={a.id} a={a} />)}
           <a className="bank-card add" href="#add-account" role="listitem">+ Add an account</a>
         </div>
       )}
@@ -87,7 +87,7 @@ function BankCard({ a }: { a: Account }) {
     <a className={`bank-card ${variant}`} href={`#acct-${a.id}`} role="listitem" aria-label={`${a.label}, ${money(a.balance)}`}>
       <span className="bc-name">{a.label}</span>
       <span className="bc-sub">{a.institution ?? (a.is_manual ? 'Entered by hand' : '')}</span>
-      <span className="bc-dots" aria-hidden="true">•••• •••• {a.balance_date ? `as of ${a.balance_date.slice(5).replace('-', '/')}` : ''}</span>
+      <span className="bc-dots" aria-hidden="true">•••• •••• {a.balance_date ? `as of ${shortDate(a.balance_date)}` : ''}</span>
       <span className="bc-bal">{owed ? money(Math.abs(a.balance)) : money(a.balance)}{owed && <span className="bc-owed"> owed</span>}</span>
       <span className="bc-mark">{mark}</span>
     </a>
@@ -114,11 +114,11 @@ function AccountRow({ a, patch, reload }: { a: Account; patch: (a: Account, b: R
   }
 
   return (
-    <div className="item" id={`acct-${a.id}`} style={{ flexDirection: 'column', alignItems: 'stretch', scrollMarginTop: 24 }}>
+    <div className="item" id={`acct-${a.id}`} style={{ flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', scrollMarginTop: 24 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 220px' }}>
           <div style={{ fontWeight: 600 }}>{a.label} {a.hidden && <span className="tag">hidden</span>} {a.is_manual && <span className="tag">entered by hand</span>}</div>
-          <div className="muted small">{a.institution ?? TYPES.find(([v]) => v === a.type)?.[1]} {a.balance_date ? `· as of ${a.balance_date}` : ''}</div>
+          <div className="muted small">{a.institution ?? TYPES.find(([v]) => v === a.type)?.[1]} {a.balance_date ? `· as of ${shortDate(a.balance_date)}` : ''}</div>
         </div>
         <div style={{ fontWeight: 600 }}>{money(a.balance)}</div>
         <button className="btn plain" onClick={() => setOpen(!open)}>{open ? 'Done' : 'Edit'}</button>

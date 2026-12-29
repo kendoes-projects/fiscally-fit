@@ -75,3 +75,10 @@ def test_csv_preview_endpoint(client):
     assert r.status_code == 200
     body = r.json()
     assert body["count"] == 3 and body["file_accounts"]
+
+
+def test_payee_from_a_bank_transfer_line():
+    from app.rules import clean_payee
+    assert clean_payee("ORIG CO NAME:Birch Realty CO ENTRY DESCR:WEB PMTS SEC:WEB ORIG ID:123456") == "Birch Realty"
+    assert clean_payee("ORIG CO NAME:Discover (CONA) CO ENTRY DESCR:PREARRANGE SEC:PPD") == "Discover Cona"
+    assert clean_payee("COFFEE CO ENTRY 12") == "Coffee Co Entry 12"
