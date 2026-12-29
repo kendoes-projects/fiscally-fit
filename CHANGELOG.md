@@ -25,7 +25,7 @@
   the cash forecast expects it, and split charges aren't counted twice there (or in set-asides, the car page and card borrowing); a charge moved between Personal and House while
   pending now posts, changes or disappears along with the original; the month picked for a pending charge survives posting;
   Duplicates no longer flags cells set to "Use my own amount"; cash flow matches the dashboard when a category nets a refund;
-  Escape in a spreadsheet cell cancels; net worth's last point equals the total; goal dates no longer show a month early.
+  typing quickly in the spreadsheet no longer loses digits, rows stay put while you edit, and Escape cancels; net worth's last point equals the total; goal dates no longer show a month early.
 - Looks: spreadsheet dots and padlocks stay under the bill names when scrolling, and it opens on this month; wide tables and
   cash flow scroll on phones instead of stretching the page; hidden accounts left out of the account cards; one date style;
   a note in the menu when a bank needs you to sign in again.

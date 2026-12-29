@@ -280,7 +280,7 @@ function MainApp() {
               : sync?.connected || sync?.plaid ? 'Bank connected, not synced yet'
               : <>No bank connected · <NavLink to="/settings" style={{ padding: 0 }}>connect</NavLink></>}
             {sync?.last_status && !sync.last_status.ok && <div className="error small">Last sync failed</div>}
-            {attention > 0 && <div><NavLink to="/settings" className="up" style={{ padding: 0 }}>{attention} bank{attention > 1 ? 's need' : ' needs'} attention →</NavLink></div>}
+            {attention > 0 && <div><NavLink to="/settings" className="up" style={{ padding: 0 }}>{attention} bank connection{attention > 1 ? 's need' : ' needs'} attention →</NavLink></div>}
           </div>
           <button className="btn plain" style={{ marginTop: 8 }} onClick={logout}>Sign out</button>
         </nav>

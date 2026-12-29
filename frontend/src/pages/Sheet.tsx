@@ -22,18 +22,21 @@ export default function Sheet() {
   const [checking, setChecking] = useState(false)
   const tableRef = useRef<HTMLTableElement>(null)
 
-  const latest = useRef(0), inFlight = useRef(0)  // so a slow refresh can't draw over what you just typed
+  const latest = useRef(0), inFlight = useRef(0), missed = useRef(false)  // so a slow refresh can't draw over what you just typed
+  const order = useRef<string[]>([])  // rows stay where they were when you opened the year, instead of jumping as totals change
   const show = useCallback((g: Grid) => {
+    order.current.push(...g.rows.map((r) => r.key).filter((k) => !order.current.includes(k)))
+    g.rows.sort((a, b) => order.current.indexOf(a.key) - order.current.indexOf(b.key))
     setGrid(g)
     setExtra((ex) => ex.filter((r) => !g.rows.some((x) => x.key === r.key && x.months.some(Boolean))))
   }, [])
   const load = useCallback((background = false) => {
-    if (inFlight.current) return  // the save brings back the whole sheet anyway
+    if (inFlight.current) { missed.current = true; return }  // loads when the save is done
     const mine = ++latest.current
     api.get<Grid>('/api/house/grid', { year }, background).then((g) => { if (mine === latest.current) show(g) })
       .catch((e) => { if (!background) setError(e.message) })
   }, [year, show])
-  useLive(load)
+  useLive(useCallback((background: boolean) => load(background), [load]))
   useEffect(() => {  // open on this month: later in the year it's off to the right
     const th = tableRef.current?.querySelector<HTMLElement>('th.now'), box = tableRef.current?.parentElement
     if (th && box) box.scrollLeft = th.offsetLeft + th.offsetWidth - box.clientWidth
@@ -59,11 +62,13 @@ export default function Sheet() {
       if (mine === latest.current) show(g)
       return true
     } catch (e) {
+      missed.current = true
       setError((e as Error).message)
       return false
     } finally {
       inFlight.current--
       setSaving((s) => s - 1)
+      if (!inFlight.current && missed.current) { missed.current = false; load(true) }
     }
   }
 
@@ -73,6 +78,8 @@ export default function Sheet() {
     next?.focus()
     next?.select()
   }
+
+  const turn = (y: number) => { setYear(y); setExtra([]); order.current = [] }
 
   const addRow = () => {
     const cat = categories.find((c) => c.id === Number(addCat))
@@ -110,9 +117,9 @@ export default function Sheet() {
           <span className="small muted">{saving > 0 ? 'Saving…' : 'Saved'}</span>
           <button className="btn small" onClick={() => setChecking((c) => !c)}>Check for double counts</button>
           <div className="pill-nav">
-            <button aria-label="Previous year" onClick={() => { setYear(year - 1); setExtra([]) }}>‹</button>
+            <button aria-label="Previous year" onClick={() => turn(year - 1)}>‹</button>
             <span style={{ minWidth: 70 }}>{year}</span>
-            <button aria-label="Next year" onClick={() => { setYear(year + 1); setExtra([]) }}>›</button>
+            <button aria-label="Next year" onClick={() => turn(year + 1)}>›</button>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { money, MONTHS } from '../../format'
 import { Cell, Row, fmt } from './shared'
 
@@ -36,6 +36,8 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
   const [text, setText] = useState(shown)
   const [focused, setFocused] = useState(false)
   useEffect(() => { if (!focused) setText(shown) }, [shown, focused])
+  const box = useRef<HTMLInputElement>(null), opening = useRef(false)
+  useLayoutEffect(() => { if (focused) box.current?.select() }, [focused])  // at once: any later and it could wipe a digit you typed
 
   const before = useRef('')  // what the box said when you clicked in
   const commit = async () => {
@@ -67,9 +69,11 @@ export function CellInput({ cell, r, c, onCommit, moveFocus, label, onOpen }: {
       {cell?.locked && <button type="button" className="lock-mark" tabIndex={-1} onClick={onOpen}
         title="Uses your own amount: bank charges here aren't counted. Click to see them or unlock."
         aria-label={`${label}: locked to your own amount`} />}
-      <input className={`cell-input${cell?.locked ? ' locked' : ''}`} inputMode="decimal" aria-label={label} data-r={r} data-c={c} value={text}
+      <input ref={box} className={`cell-input${cell?.locked ? ' locked' : ''}`} inputMode="decimal" aria-label={label} data-r={r} data-c={c} value={text}
         placeholder="–"
-        onFocus={(e) => { setFocused(true); before.current = cell ? String(cell.total) : ''; setText(before.current); setTimeout(() => e.target.select(), 0) }}
+        onFocus={() => { setFocused(true); before.current = cell ? String(cell.total) : ''; setText(before.current) }}
+        onMouseDown={() => { opening.current = !focused }}  // the click that opens a cell selects the amount, like Tab does
+        onMouseUp={(e) => { if (opening.current) e.currentTarget.select(); opening.current = false }}
         onBlur={() => { setFocused(false); commit() }}
         onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
     </span>

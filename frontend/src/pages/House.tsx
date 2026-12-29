@@ -18,9 +18,9 @@ export default function House() {
   const [year, setYear] = useState<HouseYear | null>(null)
   const [trendCat, setTrendCat] = useState('Electric')
 
-  const load = useCallback((background = false) => {
-    api.get<HouseMonth>('/api/house/month', { year: ym.y, month: ym.m }, background).then(setMonth).catch(() => {})
-    api.get<HouseYear>('/api/house/year', { year: ym.y }, background).then(setYear).catch(() => {})
+  const load = useCallback((background = false, current: () => boolean = () => true) => {
+    api.get<HouseMonth>('/api/house/month', { year: ym.y, month: ym.m }, background).then((m) => { if (current()) setMonth(m) }).catch(() => {})
+    api.get<HouseYear>('/api/house/year', { year: ym.y }, background).then((y) => { if (current()) setYear(y) }).catch(() => {})
   }, [ym])
   useLive(load)
 
@@ -109,7 +109,7 @@ export default function House() {
         </section>
       )}
 
-      <Importer onDone={load} />
+      <Importer onDone={() => load()} />
     </>
   )
 }

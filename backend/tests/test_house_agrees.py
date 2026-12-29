@@ -175,3 +175,18 @@ def test_net_worth_chart_ends_at_the_total(as_alex, ids):
     assert nw["series"][-1]["value"] == nw["total"]
     db.delete(a)
     db.commit()
+
+
+def test_typing_what_someone_put_in_shows_exactly_that(home):
+    db, cats, add = home
+    give = cats["Contributions"].id
+    add(date(Y, 6, 2), 500, "Contributions", contributor="a")
+    add(date(Y, 6, 3), -40, "Contributions", contributor="a")  # sent back: not in the cell, so not in the sum either
+    grid.set_cell(db, Y, 6, give, "shared", "a", D("700"))
+    row = next(r for r in grid.get_grid(db, Y)["rows"] if r["key"] == f"contribution:{give}:shared:a")
+    assert row["months"][5]["total"] == 700
+
+
+def test_a_bad_cell_key_is_just_empty(client):
+    r = client.get("/api/house/grid/cell", params={"year": Y, "month": 6, "key": "nonsense"})
+    assert r.status_code == 200 and r.json()["transactions"] == []

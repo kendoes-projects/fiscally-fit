@@ -226,7 +226,7 @@ def set_cell(db: Session, year: int, month: int, category_id: int, split: str, c
         return
     from .billing_month import house_txs
     synced_rows = [t for t in house_txs(db, start, end) if t.account_id != ledger.id and t.category_id == category_id
-                   and ((t.contributor == contributor) if is_contrib else
+                   and ((t.contributor == contributor and t.amount > 0) if is_contrib else
                         (t.split in ("shared", "custom") if split == "shared" else t.split == split))]
     synced = sum(((t.amount if is_contrib else -t.amount) for t in synced_rows), ZERO)
     part = amount - synced
@@ -240,9 +240,10 @@ def set_cell(db: Session, year: int, month: int, category_id: int, split: str, c
 
 
 def _is_locked(db: Session, month: date, key: str | None) -> bool:
-    if not key:
+    parts = (key or "").split(":")
+    if len(parts) != 4 or not parts[1].isdigit():
         return False
-    _kind, cat, split, who = key.split(":")
+    _kind, cat, split, who = parts
     slot = who if _kind == "contribution" else split
     return db.scalar(select(CellLock.id).where(CellLock.month == month, CellLock.category_id == int(cat),
                                                CellLock.slot == slot)) is not None

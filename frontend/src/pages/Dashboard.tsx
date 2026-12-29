@@ -46,12 +46,13 @@ export default function Dashboard() {
   const [error, setError] = useState('')
   const [budgets, setBudgets] = useState<BudgetT[]>([])
 
-  useLive(useCallback((bg: boolean) => {
-    api.get<BudgetT[]>('/api/budgets', { book }, bg).then(setBudgets).catch(() => {})
-    api.get<Stats>('/api/stats', { book, period, anchor: iso(anchor) }, bg).then((s) => { setStats(s); setError('') }).catch((e) => { if (!bg) setError(e.message) })
-    api.get<SeriesPoint[]>('/api/stats/series', { book, granularity: period === 'week' ? 'week' : 'month', count: 12, anchor: iso(anchor) }, bg).then(setSeries).catch(() => {})
+  useLive(useCallback((bg: boolean, current: () => boolean) => {
+    const keep = <T,>(set: (v: T) => void) => (v: T) => { if (current()) set(v) }
+    api.get<BudgetT[]>('/api/budgets', { book }, bg).then(keep(setBudgets)).catch(() => {})
+    api.get<Stats>('/api/stats', { book, period, anchor: iso(anchor) }, bg).then(keep((s) => { setStats(s); setError('') })).catch((e) => { if (!bg && current()) setError(e.message) })
+    api.get<SeriesPoint[]>('/api/stats/series', { book, granularity: period === 'week' ? 'week' : 'month', count: 12, anchor: iso(anchor) }, bg).then(keep(setSeries)).catch(() => {})
     if (book === 'house') {
-      api.get<HouseMonth>('/api/house/month', { year: anchor.getFullYear(), month: anchor.getMonth() + 1 }, bg).then(setHouseMonth).catch(() => {})
+      api.get<HouseMonth>('/api/house/month', { year: anchor.getFullYear(), month: anchor.getMonth() + 1 }, bg).then(keep(setHouseMonth)).catch(() => {})
     }
   }, [book, period, anchor]))
 

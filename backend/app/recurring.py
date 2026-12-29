@@ -110,7 +110,7 @@ def detect(db: Session, book: str | None = None, today: date | None = None) -> l
         ov = overrides.get(key)
         if "|sheet|" not in key:
             who = key.split("|", 1)[0]
-            ov = ov or next((overrides[k] for k in {f"{who}|{_norm_v1(t.payee or t.description)}" for t in txs} if k in overrides), None)
+            ov = ov or next((overrides[k] for k in (f"{who}|{_norm_v1(t.payee or t.description)}" for t in reversed(txs)) if k in overrides), None)
         if ov and ov.label == "ignore":
             continue
         if "|sheet|" not in key and last.category and last.category.name in VARIABLE and ov is None:
